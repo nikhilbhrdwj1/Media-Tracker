@@ -1,4 +1,4 @@
-const CACHE_NAME = 'media-tracker-v25-cache';
+const CACHE_NAME = 'media-tracker-v26-cache';
 const ASSETS = [
   './',
   './index.html',
