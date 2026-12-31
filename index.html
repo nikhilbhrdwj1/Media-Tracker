@@ -1,1042 +1,426 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>Media Tracker v23</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <style>
-    :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #334155;
-      --border: #475569;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #6366f1;
-      --primary-hover: #4f46e5;
-      --accent: #10b981;
-      --danger: #ef4444;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 14px; max-width: 960px; margin: 0 auto; padding-bottom: 64px; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--surface-2); }
-    header h1 { font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-    .badge-v { font-size: 0.72rem; background: var(--primary); padding: 2px 7px; border-radius: 999px; }
-    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    button { cursor: pointer; border: none; border-radius: 9px; font-weight: 600; font-size: 0.88rem; padding: 10px 14px; transition: 0.15s ease; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-    button:active { transform: scale(0.98); }
-    button:disabled { opacity: 0.65; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-secondary { background: var(--surface-2); color: var(--text); }
-    .btn-secondary:hover { background: var(--border); }
-    .btn-accent { background: var(--accent); color: #052e16; }
-    .btn-danger { background: rgba(239,68,68,0.18); color: #fca5a5; }
-    .btn-sm { padding: 7px 11px; font-size: 0.8rem; }
-    .card { background: var(--surface); border: 1px solid var(--surface-2); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
-    .form-grid { display: grid; grid-template-columns: 1fr; gap: 13px; }
-    @media (min-width: 640px) {
-      .form-grid { grid-template-columns: 1fr 1fr; }
-      .span-2 { grid-column: span 2; }
-    }
-    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
-    input, select {
-      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--surface-2);
-      border-radius: 10px; padding: 11px 13px; font-size: 0.96rem; outline: none;
-    }
-    input:focus, select:focus { border-color: var(--primary); }
-
-    .title-bar-group { display: flex; flex-direction: column; gap: 8px; }
-    .title-input-lg {
-      width: 100%; font-size: 1.08rem; padding: 14px 15px; min-height: 52px;
-      border: 1.5px solid var(--border); border-radius: 11px; background: #0b1120;
-    }
-    .title-input-lg:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }
-    .title-actions-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .title-actions-row button { flex: 1; min-width: 130px; min-height: 42px; }
-
-    .input-row { display: flex; gap: 6px; align-items: stretch; }
-    .input-row input { flex: 1; min-width: 0; }
-
-    .status-bar { font-size: 0.84rem; color: #a5b4fc; margin-top: 8px; min-height: 22px; display: flex; align-items: center; gap: 8px; }
-    .spinner { width: 15px; height: 15px; border: 2.5px solid rgba(255,255,255,0.25); border-top-color: #fff; border-radius: 50%; animation: spin 0.75s linear infinite; display: inline-block; flex-shrink: 0; }
-    .spinner-accent { border: 2.5px solid rgba(165,180,252,0.25); border-top-color: #818cf8; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .poster-preview-wrap { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
-    .poster-box { width: 72px; height: 104px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; font-size: 0.72rem; color: var(--muted); text-align: center; }
-    .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
-    .stat-box { background: var(--surface); border: 1px solid var(--surface-2); border-radius: 10px; padding: 10px 12px; }
-    .stat-val { font-size: 1.25rem; font-weight: 700; color: #fff; }
-    .stat-lbl { font-size: 0.75rem; color: var(--muted); }
-    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-    .filters input, .filters select { width: auto; flex: 1; min-width: 140px; }
-    .entry-list { display: grid; grid-template-columns: 1fr; gap: 12px; }
-    @media (min-width: 680px) { .entry-list { grid-template-columns: 1fr 1fr; } }
-    .entry-card { background: var(--surface); border: 1px solid var(--surface-2); border-radius: 12px; padding: 12px; display: flex; gap: 12px; }
-    .entry-poster { width: 76px; height: 112px; border-radius: 8px; background: var(--bg); flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.72rem; text-align: center; }
-    .entry-poster img { width: 100%; height: 100%; object-fit: cover; }
-    .entry-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
-    .entry-title { font-weight: 700; font-size: 0.98rem; line-height: 1.25; margin-bottom: 4px; }
-    .entry-meta { font-size: 0.78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-    .pill { background: var(--surface-2); color: var(--text); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; }
-    .pill-status { background: rgba(16,185,129,0.16); color: #6ee7b7; }
-    .ratings-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-    .rating-chip {
-      background: var(--bg); border: 1px solid var(--surface-2); color: var(--text);
-      padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 4px; text-decoration: none;
-    }
-    .rating-chip:hover { border-color: var(--primary); background: rgba(99,102,241,0.15); }
-    .ext-arrow { font-size: 0.68rem; color: #a5b4fc; }
-    .entry-actions { display: flex; gap: 6px; margin-top: 6px; }
-    .hidden { display: none !important; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>📚 Media Tracker <span class="badge-v">v23</span></h1>
-    <div class="header-actions">
-      <button id="installBtn" class="btn-accent btn-sm hidden">📲 Install App</button>
-      <button id="exportCsvBtn" class="btn-secondary btn-sm">⬇️ Export CSV</button>
-      <button id="importCsvBtn" class="btn-secondary btn-sm">⬆️ Import CSV</button>
-      <input type="file" id="csvFileInput" accept=".csv" class="hidden" />
-    </div>
-  </header>
-
-  <div class="stats-grid" id="statsGrid"></div>
-
-  <div class="card">
-    <form id="mediaForm">
-      <input type="hidden" id="editId" />
-      <input type="hidden" id="rating1UrlInput" />
-      <input type="hidden" id="rating2UrlInput" />
-      <div class="form-grid">
-        <div class="span-2">
-          <label for="titleInput">Title (Auto-detects format, edition, volume & direct series pages)</label>
-          <div class="title-bar-group">
-            <input type="text" id="titleInput" class="title-input-lg" placeholder="Type title (e.g. Dune 3, FMA, Berserk Deluxe Edition Volume 1, On a sunbeam hardcover)..." required />
-            <div class="title-actions-row">
-              <button type="button" id="smartFillBtn" class="btn-primary">⚡ Smart Fill</button>
-              <button type="button" id="askAiBtn" class="btn-secondary">🤖 Ask AI</button>
-            </div>
-          </div>
-          <div class="status-bar" id="statusBar"></div>
-        </div>
-
-        <div>
-          <label for="formatSelect">Format (Auto-detected or manual)</label>
-          <select id="formatSelect">
-            <option value="Movie">🎬 Movie</option>
-            <option value="TV Show">📺 TV Show</option>
-            <option value="Anime">⛩️ Anime</option>
-            <option value="Manga">📖 Manga</option>
-            <option value="Book">📚 Book</option>
-            <option value="Graphic Novel">🎨 Graphic Novel</option>
-            <option value="Audiobook">🎧 Audiobook</option>
-          </select>
-        </div>
-
-        <div>
-          <label for="statusSelect">Status</label>
-          <select id="statusSelect">
-            <option value="Completed">✅ Completed</option>
-            <option value="In Progress">⏳ In Progress</option>
-            <option value="Plan to Watch/Read">📌 Plan to Watch/Read</option>
-            <option value="On Hold">⏸️ On Hold</option>
-            <option value="Dropped">❌ Dropped</option>
-          </select>
-        </div>
-
-        <div>
-          <label id="rating1Label" for="rating1Input">⭐ IMDb Rating</label>
-          <input type="text" id="rating1Input" placeholder="e.g. 7.7/10" />
-        </div>
-
-        <div>
-          <label id="rating2Label" for="rating2Input">🍅 Rotten Tomatoes</label>
-          <input type="text" id="rating2Input" placeholder="e.g. 77%" />
-        </div>
-
-        <div>
-          <label for="runtimeInput">Runtime / Volumes & Chapters</label>
-          <div class="input-row">
-            <input type="text" id="runtimeInput" placeholder="e.g. Vol. 1 of 18 • Ch. 1–6 of 116" />
-            <button type="button" id="fetchRuntimeBtn" class="btn-secondary btn-sm">⚡ Fetch</button>
-          </div>
-        </div>
-
-        <div>
-          <label for="pagesInput">Pages (Single Volume / Book)</label>
-          <div class="input-row">
-            <input type="text" id="pagesInput" placeholder="e.g. 280 pages" />
-            <button type="button" id="fetchPagesBtn" class="btn-secondary btn-sm">⚡ Fetch</button>
-          </div>
-        </div>
-
-        <div class="span-2">
-          <label for="posterInput">Poster URL (Auto-fixed for HTTPS & No-Referrer)</label>
-          <div class="input-row" style="flex-wrap:wrap;">
-            <input type="text" id="posterInput" placeholder="https://..." style="min-width:180px;" />
-            <button type="button" id="fetchPosterBtn" class="btn-secondary btn-sm">🖼️ Poster</button>
-            <button type="button" id="googleImgBtn" class="btn-secondary btn-sm">🔍 Google</button>
-            <button type="button" id="uploadPosterBtn" class="btn-secondary btn-sm">📁 Upload</button>
-            <input type="file" id="posterFileInput" accept="image/*" class="hidden" />
-          </div>
-          <div class="poster-preview-wrap">
-            <div class="poster-box" id="posterPreviewBox">No Poster</div>
-            <div style="font-size:0.78rem; color:var(--muted);">
-              Tap <b>🖼️ Poster</b> to auto-fetch cover art, <b>🔍 Google</b> to search covers, or <b>📁 Upload</b> from device.
-            </div>
-          </div>
-        </div>
-
-        <div class="span-2">
-          <label for="notesInput">Notes / Date Logged</label>
-          <input type="text" id="notesInput" placeholder="Optional personal notes or date..." />
-        </div>
-
-        <div class="span-2" style="display:flex; gap:8px; justify-content:flex-end;">
-          <button type="button" id="resetFormBtn" class="btn-secondary">Clear</button>
-          <button type="submit" id="saveBtn" class="btn-accent">💾 Save Entry</button>
-        </div>
-      </div>
-    </form>
-  </div>
-
-  <div class="filters">
-    <input type="text" id="searchFilter" placeholder="🔍 Search entries..." />
-    <select id="formatFilter">
-      <option value="ALL">All Formats</option>
-      <option value="Movie">Movie</option>
-      <option value="TV Show">TV Show</option>
-      <option value="Anime">Anime</option>
-      <option value="Manga">Manga</option>
-      <option value="Book">Book</option>
-      <option value="Graphic Novel">Graphic Novel</option>
-      <option value="Audiobook">Audiobook</option>
-    </select>
-    <select id="statusFilter">
-      <option value="ALL">All Statuses</option>
-      <option value="Completed">Completed</option>
-      <option value="In Progress">In Progress</option>
-      <option value="Plan to Watch/Read">Plan to Watch/Read</option>
-      <option value="On Hold">On Hold</option>
-      <option value="Dropped">Dropped</option>
-    </select>
-  </div>
-
-  <div class="entry-list" id="entryList"></div>
-
-  <script>
-    const STORAGE_KEY = 'media_tracker_v19_entries';
-    let entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    let deferredPrompt = null;
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      document.getElementById('installBtn').classList.remove('hidden');
-    });
-
-    document.getElementById('installBtn').addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      document.getElementById('installBtn').classList.add('hidden');
-    });
-
-    function setLoadingState(isLoading, message = '', activeBtnId = null, defaultBtnHtml = '') {
-      const statusBar = document.getElementById('statusBar');
-      statusBar.innerHTML = isLoading
-        ? `<span class="spinner spinner-accent"></span><span>${message}</span>`
-        : message;
-      if (activeBtnId) {
-        const btn = document.getElementById(activeBtnId);
-        if (btn) {
-          btn.disabled = isLoading;
-          btn.innerHTML = isLoading ? `<span class="spinner"></span> Fetching...` : defaultBtnHtml;
-        }
-      }
-    }
-
-    const SPECIAL_CATALOG = [
-      {
-        match: /^fma(\b|\s|\d)|fullmetal alchemist/i,
-        format: 'Manga',
-        baseTitle: 'Fullmetal Alchemist: Fullmetal Edition',
-        malQuery: 'Fullmetal Alchemist',
-        defaultVol: 1,
-        editionTotalVols: 18,
-        stdTotalVols: 27,
-        totalChapters: 116,
-        defaultChRange: '1–6',
-        vol1Pages: 280,
-        malScore: '9.04',
-        malUrl: 'https://myanimelist.net/manga/25/Fullmetal_Alchemist',
-        anilistScore: '90%',
-        anilistUrl: 'https://anilist.co/manga/30025/Fullmetal-Alchemist/'
-      },
-      {
-        match: /akira/i,
-        format: 'Manga',
-        baseTitle: 'Akira 35th Anniversary Box Set',
-        malQuery: 'Akira',
-        defaultVol: 1,
-        editionTotalVols: 6,
-        stdTotalVols: 6,
-        totalChapters: 120,
-        defaultChRange: '1–19',
-        vol1Pages: 364,
-        malScore: '8.76',
-        malUrl: 'https://myanimelist.net/manga/664/Akira',
-        anilistScore: '87%',
-        anilistUrl: 'https://anilist.co/manga/30664/Akira/'
-      },
-      {
-        match: /berserk/i,
-        format: 'Manga',
-        baseTitle: 'Berserk Deluxe Edition',
-        malQuery: 'Berserk',
-        defaultVol: 1,
-        editionTotalVols: 14,
-        stdTotalVols: 42,
-        totalChapters: 376,
-        defaultChRange: '1–16',
-        vol1Pages: 696,
-        malScore: '9.47',
-        malUrl: 'https://myanimelist.net/manga/2/Berserk',
-        anilistScore: '93%',
-        anilistUrl: 'https://anilist.co/manga/30002/Berserk/'
-      },
-      {
-        match: /blame/i,
-        format: 'Manga',
-        baseTitle: 'BLAME! Master Edition',
-        malQuery: 'Blame!',
-        defaultVol: 1,
-        editionTotalVols: 6,
-        stdTotalVols: 10,
-        totalChapters: 66,
-        defaultChRange: '1–11',
-        vol1Pages: 408,
-        malScore: '8.28',
-        malUrl: 'https://myanimelist.net/manga/149/Blame',
-        anilistScore: '82%',
-        anilistUrl: 'https://anilist.co/manga/30149/BLAME/'
-      },
-      {
-        match: /monster.*perfect/i,
-        format: 'Manga',
-        baseTitle: 'Monster: The Perfect Edition',
-        malQuery: 'Monster',
-        defaultVol: 1,
-        editionTotalVols: 9,
-        stdTotalVols: 18,
-        totalChapters: 162,
-        defaultChRange: '1–18',
-        vol1Pages: 428,
-        malScore: '9.15',
-        malUrl: 'https://myanimelist.net/manga/1/Monster',
-        anilistScore: '91%',
-        anilistUrl: 'https://anilist.co/manga/30001/Monster/'
-      },
-      {
-        match: /20th century boys.*perfect/i,
-        format: 'Manga',
-        baseTitle: '20th Century Boys: The Perfect Edition',
-        malQuery: '20th Century Boys',
-        defaultVol: 1,
-        editionTotalVols: 11,
-        stdTotalVols: 22,
-        totalChapters: 249,
-        defaultChRange: '1–22',
-        vol1Pages: 416,
-        malScore: '8.95',
-        malUrl: 'https://myanimelist.net/manga/3/20th_Century_Boys',
-        anilistScore: '89%',
-        anilistUrl: 'https://anilist.co/manga/30003/20th-Century-Boys/'
-      },
-      {
-        match: /on a sunbeam/i,
-        format: 'Graphic Novel',
-        baseTitle: 'On a Sunbeam',
-        defaultVol: null,
-        vol1Pages: 544,
-        grScore: '4.32/5',
-        grUrl: 'https://www.goodreads.com/book/show/36952615-on-a-sunbeam',
-        koboScore: '4.5/5',
-        koboUrl: 'https://www.kobo.com/us/en/search?query=On%20a%20Sunbeam'
-      },
-      {
-        match: /^dune\s*(3|part\s*three|part\s*3)$/i,
-        format: 'Movie',
-        baseTitle: 'Dune: Part Three',
-        imdbId: 'tt31378509',
-        imdbScore: '7.7/10',
-        imdbUrl: 'https://www.imdb.com/title/tt31378509/',
-        rtScore: '77%',
-        rtUrl: 'https://www.rottentomatoes.com/m/dune_part_three',
-        runtime: '150 min (2h 30m)'
-      }
-    ];
-
-    function getBaseMangaSeriesName(title) {
-      return title
-        .replace(/,?\s*vol(?:ume)?\.?\s*\d+.*$/i, '')
-        .replace(/:\s*(fullmetal edition|the perfect edition|perfect edition|master edition|deluxe edition|collector'?s edition|omnibus edition).*$/i, '')
-        .replace(/\b(deluxe edition|deluxe|master edition|master|perfect edition|fullmetal edition|collector'?s edition|omnibus|vizbig|35th anniversary box set|box set|hardcover|paperback)\b/gi, '')
-        .replace(/[:-–]\s*$/, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
-    function buildDefaultPlatformUrls(title, format) {
-      if (format === 'Manga') {
-        const hit = SPECIAL_CATALOG.find(item => item.format === 'Manga' && item.match.test(title));
-        if (hit) return { url1: hit.malUrl, url2: hit.anilistUrl };
-        const baseSeries = getBaseMangaSeriesName(title);
-        const q = encodeURIComponent(baseSeries);
-        return {
-          url1: `https://myanimelist.net/manga.php?q=${q}&cat=manga`,
-          url2: `https://anilist.co/search/manga?search=${q}`
-        };
-      }
-      const cleanTitle = title.replace(/,?\s*vol(ume)?\.?\s*\d+$/i, '').trim();
-      const q = encodeURIComponent(cleanTitle);
-      if (format === 'Anime') {
-        return { url1: `https://myanimelist.net/anime.php?q=${q}&cat=anime`, url2: `https://www.imdb.com/find/?q=${q}` };
-      }
-      if (['Book', 'Graphic Novel', 'Audiobook'].includes(format)) {
-        return { url1: `https://www.goodreads.com/search?q=${q}`, url2: `https://www.kobo.com/us/en/search?query=${q}` };
-      }
-      return { url1: `https://www.imdb.com/find/?q=${q}`, url2: `https://www.rottentomatoes.com/search?search=${q}` };
-    }
-
-    function healSavedEntries() {
-      let changed = false;
-      entries = entries.map(e => {
-        if (e.format === 'Manga') {
-          const hit = SPECIAL_CATALOG.find(item => item.format === 'Manga' && item.match.test(e.title));
-          if (hit && (e.rating1Url !== hit.malUrl || e.rating2Url !== hit.anilistUrl)) {
-            changed = true;
-            return { ...e, rating1Url: hit.malUrl, rating2Url: hit.anilistUrl };
-          }
-          if (e.rating1Url && /deluxe|master|fullmetal|box|vol/i.test(decodeURIComponent(e.rating1Url))) {
-            const defaults = buildDefaultPlatformUrls(e.title, 'Manga');
-            changed = true;
-            return { ...e, rating1Url: defaults.url1, rating2Url: defaults.url2 };
-          }
-        }
-        return e;
-      });
-      if (changed) localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-    }
-
-    function updateRatingLabels(format) {
-      const r1 = document.getElementById('rating1Label');
-      const r2 = document.getElementById('rating2Label');
-      const i1 = document.getElementById('rating1Input');
-      const i2 = document.getElementById('rating2Input');
-      if (format === 'Movie' || format === 'TV Show') {
-        r1.textContent = '⭐ IMDb Rating'; i1.placeholder = 'e.g. 8.2/10';
-        r2.textContent = '🍅 Rotten Tomatoes'; i2.placeholder = 'e.g. 88%';
-      } else if (format === 'Anime') {
-        r1.textContent = '📘 MyAnimeList (MAL)'; i1.placeholder = 'e.g. 8.95';
-        r2.textContent = '⭐ IMDb Rating'; i2.placeholder = 'e.g. 8.5/10';
-      } else if (format === 'Manga') {
-        r1.textContent = '📘 MyAnimeList (MAL)'; i1.placeholder = 'e.g. 9.47';
-        r2.textContent = '🟢 AniList'; i2.placeholder = 'e.g. 93%';
-      } else {
-        r1.textContent = '📗 Goodreads'; i1.placeholder = 'e.g. 4.35/5';
-        r2.textContent = '📙 Kobo'; i2.placeholder = 'e.g. 4.5/5';
-      }
-    }
-
-    document.getElementById('formatSelect').addEventListener('change', (e) => updateRatingLabels(e.target.value));
-
-    function extractVolumeNumber(str) {
-      const m = str.match(/(?:vol(?:ume)?\.?\s*|#|\b)(\d+)\s*$/i);
-      return m ? parseInt(m[1], 10) : null;
-    }
-
-    function extractBinding(str) {
-      const m = str.match(/\b(hardcover|paperback|omnibus|box\s*set|deluxe\s*edition|master\s*edition|perfect\s*edition)\b/i);
-      return m ? m[1] : '';
-    }
-
-    function stripBindingNoise(str) {
-      return str.replace(/\b(hardcover|paperback)\b/gi, '').replace(/\s+/g, ' ').trim();
-    }
-
-    function sanitizePosterUrl(url) {
-      return url ? url.trim().replace(/^http:\/\//i, 'https://') : '';
-    }
-
-    function renderPosterPreview(url) {
-      const box = document.getElementById('posterPreviewBox');
-      const clean = sanitizePosterUrl(url);
-      if (!clean) { box.innerHTML = 'No Poster'; return; }
-      const img = document.createElement('img');
-      img.referrerPolicy = 'no-referrer';
-      img.alt = 'Poster';
-      img.onload = () => { if (img.naturalWidth <= 10 || img.naturalHeight <= 10) box.innerHTML = 'Blank Cover'; };
-      img.onerror = () => { box.innerHTML = 'Load Error'; };
-      img.src = clean;
-      box.innerHTML = '';
-      box.appendChild(img);
-    }
-
-    document.getElementById('posterInput').addEventListener('input', (e) => renderPosterPreview(e.target.value));
-
-    async function fetchAniListManga(baseSeries) {
-      try {
-        const query = `query ($search: String) { Media(search: $search, type: MANGA, sort: POPULARITY_DESC) { siteUrl averageScore } }`;
-        const res = await fetch('https://graphql.anilist.co', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({ query, variables: { search: baseSeries } })
-        });
-        if (!res.ok) return null;
-        const json = await res.json();
-        const media = json?.data?.Media;
-        return media ? { score: media.averageScore ? `${media.averageScore}%` : '', url: media.siteUrl || '' } : null;
-      } catch (e) { return null; }
-    }
-
-    async function resolveDirectUrlsForTitle(title, format) {
-      const hit = SPECIAL_CATALOG.find(item => item.match.test(title));
-      if (hit) {
-        if (hit.format === 'Manga') return { url1: hit.malUrl, url2: hit.anilistUrl };
-        if (hit.format === 'Movie') return { url1: hit.imdbUrl, url2: hit.rtUrl };
-        if (hit.format === 'Graphic Novel' || hit.format === 'Book') return { url1: hit.grUrl, url2: hit.koboUrl };
-      }
-      if (format === 'Manga') {
-        const baseSeries = getBaseMangaSeriesName(title);
-        const [jikanData, anilistData] = await Promise.all([
-          fetch(`https://api.jikan.moe/v4/manga?q=${encodeURIComponent(baseSeries)}&limit=1`).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetchAniListManga(baseSeries)
-        ]);
-        const defaults = buildDefaultPlatformUrls(title, format);
-        return {
-          url1: jikanData?.data?.[0]?.url || defaults.url1,
-          url2: anilistData?.url || defaults.url2
-        };
-      }
-      return buildDefaultPlatformUrls(title, format);
-    }
-
-    async function detectFormat(rawTitle) {
-      const lower = rawTitle.toLowerCase();
-      for (const item of SPECIAL_CATALOG) {
-        if (item.match.test(rawTitle)) return item.format;
-      }
-      if (/\baudiobook\b/i.test(lower)) return 'Audiobook';
-      if (/\b(hardcover|paperback|novel)\b/i.test(lower)) return 'Book';
-      if (/\b(graphic novel)\b/i.test(lower)) return 'Graphic Novel';
-      if (/\b(vol|volume|chapter|ch\.|manga|omnibus|deluxe)\b/i.test(lower)) return 'Manga';
-      if (/\b(season|s\d+|episode|series)\b/i.test(lower)) return 'TV Show';
-      try {
-        const cleanQ = stripBindingNoise(rawTitle);
-        const firstChar = cleanQ[0].toLowerCase().replace(/[^a-z0-9]/g, 'x') || 'x';
-        const [imdbRes, jikanRes] = await Promise.all([
-          fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(cleanQ)}.json`).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(cleanQ)}&limit=1`).then(r => r.ok ? r.json() : null).catch(() => null)
-        ]);
-        const topImdb = imdbRes?.d?.[0];
-        if (topImdb) {
-          if (topImdb.qid === 'tvSeries' || topImdb.qid === 'tvMiniSeries') return 'TV Show';
-          if (topImdb.qid === 'movie') return 'Movie';
-        }
-        if (jikanRes?.data?.[0]) return 'Anime';
-      } catch (e) {}
-      return document.getElementById('formatSelect').value || 'Movie';
-    }
-
-    async function fetchPosterRobust(searchQuery, format, malQuery) {
-      if (format === 'Anime' || format === 'Manga') {
-        const endpoint = format === 'Anime' ? 'anime' : 'manga';
-        const q = malQuery || getBaseMangaSeriesName(searchQuery);
-        try {
-          const r = await fetch(`https://api.jikan.moe/v4/${endpoint}?q=${encodeURIComponent(q)}&limit=1`);
-          if (r.ok) {
-            const j = await r.json();
-            const imgUrl = j.data?.[0]?.images?.jpg?.large_image_url || j.data?.[0]?.images?.jpg?.image_url;
-            if (imgUrl) return sanitizePosterUrl(imgUrl);
-          }
-        } catch (e) {}
-      }
-      if (['Book', 'Graphic Novel', 'Manga', 'Audiobook'].includes(format)) {
-        try {
-          const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(searchQuery)}&maxResults=5`);
-          if (r.ok) {
-            const j = await r.json();
-            const item = (j.items || []).find(it => it.volumeInfo?.imageLinks?.thumbnail);
-            if (item) return sanitizePosterUrl(item.volumeInfo.imageLinks.thumbnail).replace('&edge=curl', '');
-          }
-        } catch (e) {}
-      }
-      try {
-        const cleanQ = stripBindingNoise(searchQuery).replace(/,?\s*vol(ume)?\.?\s*\d+/i, '').trim();
-        const firstChar = cleanQ[0].toLowerCase().replace(/[^a-z0-9]/g, 'x') || 'x';
-        const r = await fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(cleanQ)}.json`);
-        if (r.ok) {
-          const j = await r.json();
-          const candidates = (j.d || []).filter(d => d.i?.imageUrl);
-          if (candidates.length) {
-            candidates.sort((a, b) => (b.y || 0) - (a.y || 0));
-            return sanitizePosterUrl(candidates[0].i.imageUrl);
-          }
-        }
-      } catch (e) {}
-      return '';
-    }
-
-    async function fetchPagesSingleVolume(searchQuery, fallbackPages) {
-      try {
-        const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(searchQuery)}&maxResults=5`);
-        if (r.ok) {
-          const j = await r.json();
-          const match = (j.items || []).find(it => Number(it.volumeInfo?.pageCount) > 0);
-          if (match) return `${match.volumeInfo.pageCount} pages`;
-        }
-      } catch (e) {}
-      try {
-        const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(searchQuery)}&limit=5`);
-        if (r.ok) {
-          const j = await r.json();
-          const doc = (j.docs || []).find(d => Number(d.number_of_pages_median) > 0);
-          if (doc) return `${doc.number_of_pages_median} pages`;
-        }
-      } catch (e) {}
-      return fallbackPages ? `${fallbackPages} pages` : '';
-    }
-
-    async function runSmartFill() {
-      const rawInput = document.getElementById('titleInput').value.trim();
-      if (!rawInput) return;
-      setLoadingState(true, 'Resolving direct series pages & metadata...', 'smartFillBtn', '⚡ Smart Fill');
-
-      try {
-        const binding = extractBinding(rawInput);
-        const volNum = extractVolumeNumber(rawInput);
-        const catalogHit = SPECIAL_CATALOG.find(item => item.match.test(rawInput));
-
-        let detectedFormat = catalogHit ? catalogHit.format : await detectFormat(rawInput);
-        document.getElementById('formatSelect').value = detectedFormat;
-        updateRatingLabels(detectedFormat);
-
-        let resolvedTitle = stripBindingNoise(rawInput);
-        let searchQueryWithBinding = rawInput;
-        let malQuery = '';
-        let fallbackPages = null;
-        let rating1Url = '';
-        let rating2Url = '';
-
-        if (catalogHit) {
-          if (catalogHit.format === 'Manga') {
-            const v = volNum || catalogHit.defaultVol || 1;
-            resolvedTitle = catalogHit.baseTitle.includes('Box Set')
-              ? (volNum ? `${catalogHit.baseTitle}, Vol. ${v}` : catalogHit.baseTitle)
-              : `${catalogHit.baseTitle}, Vol. ${v}`;
-            searchQueryWithBinding = `${catalogHit.baseTitle} Vol ${v} ${binding}`.trim();
-            malQuery = catalogHit.malQuery;
-            fallbackPages = v === 1 ? catalogHit.vol1Pages : null;
-
-            const stdNote = catalogHit.stdTotalVols && catalogHit.stdTotalVols !== catalogHit.editionTotalVols
-              ? ` (${catalogHit.stdTotalVols} Std Vols)` : '';
-            document.getElementById('runtimeInput').value =
-              `Vol. ${v} of ${catalogHit.editionTotalVols}${stdNote} • Ch. ${catalogHit.defaultChRange} of ${catalogHit.totalChapters}`;
-            if (catalogHit.malScore) document.getElementById('rating1Input').value = catalogHit.malScore;
-            if (catalogHit.anilistScore) document.getElementById('rating2Input').value = catalogHit.anilistScore;
-            rating1Url = catalogHit.malUrl;
-            rating2Url = catalogHit.anilistUrl;
-          } else if (catalogHit.format === 'Graphic Novel' || catalogHit.format === 'Book') {
-            resolvedTitle = catalogHit.baseTitle;
-            searchQueryWithBinding = `${catalogHit.baseTitle} ${binding || 'hardcover'}`.trim();
-            fallbackPages = catalogHit.vol1Pages;
-            if (catalogHit.grScore) document.getElementById('rating1Input').value = catalogHit.grScore;
-            if (catalogHit.koboScore) document.getElementById('rating2Input').value = catalogHit.koboScore;
-            rating1Url = catalogHit.grUrl;
-            rating2Url = catalogHit.koboUrl;
-          } else if (catalogHit.format === 'Movie') {
-            resolvedTitle = catalogHit.baseTitle;
-            if (catalogHit.imdbScore) document.getElementById('rating1Input').value = catalogHit.imdbScore;
-            if (catalogHit.rtScore) document.getElementById('rating2Input').value = catalogHit.rtScore;
-            if (catalogHit.runtime) document.getElementById('runtimeInput').value = catalogHit.runtime;
-            rating1Url = catalogHit.imdbUrl;
-            rating2Url = catalogHit.rtUrl;
-          }
-        } else {
-          if (detectedFormat === 'Manga' || detectedFormat === 'Book' || detectedFormat === 'Graphic Novel') {
-            const cleanBaseWithEdition = stripBindingNoise(rawInput).replace(/,?\s*vol(ume)?\.?\s*\d+$/i, '').trim();
-            const v = volNum || (detectedFormat === 'Manga' ? 1 : null);
-            resolvedTitle = v ? `${cleanBaseWithEdition}, Vol. ${v}` : cleanBaseWithEdition;
-            searchQueryWithBinding = `${resolvedTitle} ${binding}`.trim();
-
-            if (detectedFormat === 'Manga') {
-              const baseSeries = getBaseMangaSeriesName(cleanBaseWithEdition);
-              malQuery = baseSeries;
-              const [jikanData, anilistData] = await Promise.all([
-                fetch(`https://api.jikan.moe/v4/manga?q=${encodeURIComponent(baseSeries)}&limit=1`).then(r => r.ok ? r.json() : null).catch(() => null),
-                fetchAniListManga(baseSeries)
-              ]);
-              const m = jikanData?.data?.[0];
-              if (m) {
-                if (m.score) document.getElementById('rating1Input').value = String(m.score);
-                if (m.url) rating1Url = m.url;
-                document.getElementById('runtimeInput').value = `Vol. ${v} of ${m.volumes || '?'} • Ch. 1–11 of ${m.chapters || '?'}`;
-              }
-              if (anilistData) {
-                if (anilistData.score) document.getElementById('rating2Input').value = anilistData.score;
-                if (anilistData.url) rating2Url = anilistData.url;
-              }
-            }
-          } else if (detectedFormat === 'Anime') {
-            const r = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(resolvedTitle)}&limit=1`).catch(() => null);
-            if (r && r.ok) {
-              const j = await r.json();
-              const a = j.data?.[0];
-              if (a) {
-                resolvedTitle = a.title_english || a.title || resolvedTitle;
-                if (a.score) document.getElementById('rating1Input').value = String(a.score);
-                if (a.url) rating1Url = a.url;
-                if (a.episodes) document.getElementById('runtimeInput').value = `${a.episodes} Eps (${a.duration || '24 min'})`;
-              }
-            }
-          } else if (detectedFormat === 'TV Show') {
-            const r = await fetch(`https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(resolvedTitle)}&embed=episodes`).catch(() => null);
-            if (r && r.ok) {
-              const show = await r.json();
-              if (show?.name) resolvedTitle = show.name;
-              if (show?.rating?.average) document.getElementById('rating1Input').value = `${show.rating.average}/10`;
-              if (show?.externals?.imdb) rating1Url = `https://www.imdb.com/title/${show.externals.imdb}/`;
-              const eps = show?._embedded?.episodes || [];
-              if (eps.length) {
-                const seasons = Math.max(...eps.map(e => e.season || 1));
-                document.getElementById('runtimeInput').value = `${seasons} Seasons • ${eps.length} Eps (${show.averageRuntime || 45}m)`;
-              }
-            }
-          } else if (detectedFormat === 'Movie') {
-            const firstChar = resolvedTitle[0].toLowerCase().replace(/[^a-z0-9]/g, 'x') || 'x';
-            const r = await fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(resolvedTitle)}.json`).catch(() => null);
-            if (r && r.ok) {
-              const j = await r.json();
-              const movies = (j.d || []).filter(d => d.qid === 'movie');
-              if (movies.length) {
-                movies.sort((a, b) => (b.y || 0) - (a.y || 0));
-                resolvedTitle = movies[0].l || resolvedTitle;
-                if (movies[0].id) rating1Url = `https://www.imdb.com/title/${movies[0].id}/`;
-              }
-            }
-          }
-        }
-
-        const fallbackUrls = buildDefaultPlatformUrls(resolvedTitle, detectedFormat);
-        document.getElementById('rating1UrlInput').value = rating1Url || fallbackUrls.url1;
-        document.getElementById('rating2UrlInput').value = rating2Url || fallbackUrls.url2;
-        document.getElementById('titleInput').value = resolvedTitle;
-
-        if (['Manga', 'Book', 'Graphic Novel', 'Audiobook'].includes(detectedFormat)) {
-          const pages = await fetchPagesSingleVolume(searchQueryWithBinding, fallbackPages);
-          if (pages) document.getElementById('pagesInput').value = pages;
-        }
-
-        const posterUrl = await fetchPosterRobust(searchQueryWithBinding, detectedFormat, malQuery);
-        if (posterUrl) {
-          document.getElementById('posterInput').value = posterUrl;
-          renderPosterPreview(posterUrl);
-        }
-
-        setLoadingState(false, `✅ Auto-filled as ${detectedFormat}: "${resolvedTitle}"`, 'smartFillBtn', '⚡ Smart Fill');
-      } catch (err) {
-        setLoadingState(false, '⚠️ Could not fetch all fields—check connection or enter manually.', 'smartFillBtn', '⚡ Smart Fill');
-      }
-    }
-
-    document.getElementById('smartFillBtn').addEventListener('click', runSmartFill);
-
-    document.getElementById('fetchPagesBtn').addEventListener('click', async () => {
-      const title = document.getElementById('titleInput').value.trim();
-      if (!title) return;
-      setLoadingState(true, 'Fetching single-volume page count...', 'fetchPagesBtn', '⚡ Fetch');
-      const catalogHit = SPECIAL_CATALOG.find(item => item.match.test(title));
-      const pages = await fetchPagesSingleVolume(title, catalogHit?.vol1Pages || null);
-      if (pages) {
-        document.getElementById('pagesInput').value = pages;
-        setLoadingState(false, `✅ Found: ${pages}`, 'fetchPagesBtn', '⚡ Fetch');
-      } else {
-        setLoadingState(false, '⚠️ Page count not found in API.', 'fetchPagesBtn', '⚡ Fetch');
-      }
-    });
-
-    document.getElementById('fetchRuntimeBtn').addEventListener('click', runSmartFill);
-
-    document.getElementById('fetchPosterBtn').addEventListener('click', async () => {
-      const title = document.getElementById('titleInput').value.trim();
-      const format = document.getElementById('formatSelect').value;
-      if (!title) return;
-      setLoadingState(true, 'Searching poster...', 'fetchPosterBtn', '🖼️ Poster');
-      const catalogHit = SPECIAL_CATALOG.find(item => item.match.test(title));
-      const url = await fetchPosterRobust(title, format, catalogHit?.malQuery || '');
-      if (url) {
-        document.getElementById('posterInput').value = url;
-        renderPosterPreview(url);
-        setLoadingState(false, '✅ Poster updated.', 'fetchPosterBtn', '🖼️ Poster');
-      } else {
-        setLoadingState(false, '⚠️ No poster found—try 🔍 Google or 📁 Upload.', 'fetchPosterBtn', '🖼️ Poster');
-      }
-    });
-
-    document.getElementById('googleImgBtn').addEventListener('click', () => {
-      const title = document.getElementById('titleInput').value.trim() || 'media cover';
-      const format = document.getElementById('formatSelect').value;
-      window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${title} ${format} cover poster`)}`, '_blank');
-    });
-
-    document.getElementById('askAiBtn').addEventListener('click', () => {
-      const title = document.getElementById('titleInput').value.trim() || 'media';
-      const format = document.getElementById('formatSelect').value;
-      window.open(`https://www.google.com/search?q=${encodeURIComponent(`${title} (${format}) official title, ratings, total volumes or runtime, and page count`)}`, '_blank');
-    });
-
-    document.getElementById('uploadPosterBtn').addEventListener('click', () => document.getElementById('posterFileInput').click());
-    document.getElementById('posterFileInput').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        document.getElementById('posterInput').value = reader.result;
-        renderPosterPreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-    });
-
-    function saveEntries() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-      renderEntries();
-      renderStats();
-    }
-
-    document.getElementById('mediaForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const editId = document.getElementById('editId').value;
-      const titleVal = document.getElementById('titleInput').value.trim();
-      const formatVal = document.getElementById('formatSelect').value;
-
-      let u1 = document.getElementById('rating1UrlInput').value.trim();
-      let u2 = document.getElementById('rating2UrlInput').value.trim();
-      if (!u1 || !u2) {
-        const resolved = await resolveDirectUrlsForTitle(titleVal, formatVal);
-        if (!u1) u1 = resolved.url1;
-        if (!u2) u2 = resolved.url2;
-      }
-
-      const entry = {
-        id: editId || String(Date.now()),
-        title: titleVal,
-        format: formatVal,
-        status: document.getElementById('statusSelect').value,
-        rating1: document.getElementById('rating1Input').value.trim(),
-        rating2: document.getElementById('rating2Input').value.trim(),
-        rating1Url: u1,
-        rating2Url: u2,
-        runtime: document.getElementById('runtimeInput').value.trim(),
-        pages: document.getElementById('pagesInput').value.trim(),
-        poster: sanitizePosterUrl(document.getElementById('posterInput').value),
-        notes: document.getElementById('notesInput').value.trim(),
-        updatedAt: new Date().toISOString().slice(0, 10)
-      };
-
-      if (editId) {
-        entries = entries.map(item => item.id === editId ? entry : item);
-      } else {
-        entries.unshift(entry);
-      }
-
-      resetForm();
-      saveEntries();
-    });
-
-    function resetForm() {
-      document.getElementById('mediaForm').reset();
-      document.getElementById('editId').value = '';
-      document.getElementById('rating1UrlInput').value = '';
-      document.getElementById('rating2UrlInput').value = '';
-      document.getElementById('saveBtn').textContent = '💾 Save Entry';
-      document.getElementById('statusBar').textContent = '';
-      updateRatingLabels(document.getElementById('formatSelect').value);
-      renderPosterPreview('');
-    }
-
-    document.getElementById('resetFormBtn').addEventListener('click', resetForm);
-
-    function getRatingBadgesHtml(entry) {
-      let r1Icon = '⭐ IMDb', r2Icon = '🍅 RT';
-      if (entry.format === 'Anime') {
-        r1Icon = '📘 MAL'; r2Icon = '⭐ IMDb';
-      } else if (entry.format === 'Manga') {
-        r1Icon = '📘 MAL'; r2Icon = '🟢 AniList';
-      } else if (['Book', 'Graphic Novel', 'Audiobook'].includes(entry.format)) {
-        r1Icon = '📗 GR'; r2Icon = '📙 Kobo';
-      }
-      const defaults = buildDefaultPlatformUrls(entry.title, entry.format);
-      const url1 = entry.rating1Url || defaults.url1;
-      const url2 = entry.rating2Url || defaults.url2;
-
-      let html = '';
-      if (entry.rating1) {
-        html += `<a class="rating-chip" href="${url1}" target="_blank" rel="noopener noreferrer">${r1Icon}: ${entry.rating1} <span class="ext-arrow">↗</span></a>`;
-      }
-      if (entry.rating2) {
-        html += `<a class="rating-chip" href="${url2}" target="_blank" rel="noopener noreferrer">${r2Icon}: ${entry.rating2} <span class="ext-arrow">↗</span></a>`;
-      }
-      return html;
-    }
-
-    function renderStats() {
-      const total = entries.length;
-      const completed = entries.filter(e => e.status === 'Completed').length;
-      const inProgress = entries.filter(e => e.status === 'In Progress').length;
-      const totalPages = entries.reduce((sum, e) => {
-        const m = (e.pages || '').match(/(\d+)/);
-        return sum + (m ? parseInt(m[1], 10) : 0);
-      }, 0);
-
-      document.getElementById('statsGrid').innerHTML = `
-        <div class="stat-box"><div class="stat-val">${total}</div><div class="stat-lbl">Total Logged</div></div>
-        <div class="stat-box"><div class="stat-val">${completed}</div><div class="stat-lbl">Completed</div></div>
-        <div class="stat-box"><div class="stat-val">${inProgress}</div><div class="stat-lbl">In Progress</div></div>
-        <div class="stat-box"><div class="stat-val">${totalPages.toLocaleString()}</div><div class="stat-lbl">Logged Pages</div></div>
-      `;
-    }
-
-    function renderEntries() {
-      const q = document.getElementById('searchFilter').value.toLowerCase();
-      const fmt = document.getElementById('formatFilter').value;
-      const st = document.getElementById('statusFilter').value;
-
-      const filtered = entries.filter(e => {
-        const matchQ = !q || e.title.toLowerCase().includes(q) || (e.notes || '').toLowerCase().includes(q);
-        const matchF = fmt === 'ALL' || e.format === fmt;
-        const matchS = st === 'ALL' || e.status === st;
-        return matchQ && matchF && matchS;
-      });
-
-      const listEl = document.getElementById('entryList');
-      if (!filtered.length) {
-        listEl.innerHTML = `<div class="card span-2" style="text-align:center; color:var(--muted);">No matching entries yet. Add a title above!</div>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered.map(e => `
-        <div class="entry-card">
-          <div class="entry-poster">
-            ${e.poster ? `<img src="${e.poster}" referrerpolicy="no-referrer" alt="Cover" onerror="this.parentNode.innerHTML='No Poster'" />` : 'No Poster'}
-          </div>
-          <div class="entry-body">
-            <div>
-              <div class="entry-title">${e.title}</div>
-              <div class="entry-meta">
-                <span class="pill">${e.format}</span>
-                <span class="pill pill-status">${e.status}</span>
-              </div>
-              <div class="ratings-row">${getRatingBadgesHtml(e)}</div>
-              ${e.runtime ? `<div style="font-size:0.78rem; color:var(--muted); margin-bottom:2px;">⏱️ ${e.runtime}</div>` : ''}
-              ${e.pages ? `<div style="font-size:0.78rem; color:var(--muted); margin-bottom:2px;">📄 ${e.pages}</div>` : ''}
-              ${e.notes ? `<div style="font-size:0.76rem; color:#cbd5e1; margin-top:4px;">📝 ${e.notes}</div>` : ''}
-            </div>
-            <div class="entry-actions">
-              <button class="btn-secondary btn-sm" onclick="editEntry('${e.id}')">✏️ Edit</button>
-              <button class="btn-danger btn-sm" onclick="deleteEntry('${e.id}')">🗑️ Delete</button>
-            </div>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    window.editEntry = (id) => {
-      const e = entries.find(item => item.id === id);
-      if (!e) return;
-      document.getElementById('editId').value = e.id;
-      document.getElementById('titleInput').value = e.title;
-      document.getElementById('formatSelect').value = e.format;
-      updateRatingLabels(e.format);
-      document.getElementById('statusSelect').value = e.status;
-      document.getElementById('rating1Input').value = e.rating1 || '';
-      document.getElementById('rating2Input').value = e.rating2 || '';
-      document.getElementById('rating1UrlInput').value = e.rating1Url || '';
-      document.getElementById('rating2UrlInput').value = e.rating2Url || '';
-      document.getElementById('runtimeInput').value = e.runtime || '';
-      document.getElementById('pagesInput').value = e.pages || '';
-      document.getElementById('posterInput').value = e.poster || '';
-      renderPosterPreview(e.poster || '');
-      document.getElementById('notesInput').value = e.notes || '';
-      document.getElementById('saveBtn').textContent = '✅ Update Entry';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
-    window.deleteEntry = (id) => {
-      if (!confirm('Delete this entry?')) return;
-      entries = entries.filter(item => item.id !== id);
-      saveEntries();
-    };
-
-    document.getElementById('searchFilter').addEventListener('input', renderEntries);
-    document.getElementById('formatFilter').addEventListener('change', renderEntries);
-    document.getElementById('statusFilter').addEventListener('change', renderEntries);
-
-    document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      const headers = ['id','title','format','status','rating1','rating2','rating1Url','rating2Url','runtime','pages','poster','notes','updatedAt'];
-      const rows = [headers.join(',')].concat(
-        entries.map(e => headers.map(h => `"${String(e[h] || '').replace(/"/g, '""')}"`).join(','))
-      );
-      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `media_tracker_v23_${new Date().toISOString().slice(0,10)}.csv`;
-      a.click();
-    });
-
-    document.getElementById('importCsvBtn').addEventListener('click', () => document.getElementById('csvFileInput').click());
-    document.getElementById('csvFileInput').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const lines = reader.result.split(/\r?\n/).filter(Boolean);
-        if (lines.length < 2) return;
-        const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
-        const imported = lines.slice(1).map(line => {
-          const vals = line.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g) || [];
-          const obj = {};
-          headers.forEach((h, idx) => { obj[h] = (vals[idx] || '').replace(/^"|"$/g, '').replace(/""/g, '"'); });
-          if (!obj.id) obj.id = String(Date.now() + Math.random());
-          return obj;
-        });
-        entries = [...imported, ...entries];
-        healSavedEntries();
-        saveEntries();
-      };
-      reader.readAsText(file);
-    });
-
-    healSavedEntries();
-    updateRatingLabels('Movie');
-    renderStats();
-    renderEntries();
-  </script>
-</body>
-</html>
+<html lang="en"><head><meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<meta name="theme-color" content="#0f172a" />
+<title>Media Tracker v25</title>
+<link rel="manifest" href="./manifest.json" />
+<style>
+:root {
+--bg: #0f172a;
+--surface: #1e293b;
+--surface-hover: #283548;
+--border: #334155;
+--text: #f8fafc;
+--muted: #94a3b8;
+--accent: #38bdf8;
+--accent-fg: #0f172a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+background: var(--bg);
+color: var(--text);
+line-height: 1.45;
+padding-bottom: 4rem;
+}
+header {
+position: sticky;
+top: 0;
+z-index: 40;
+background: rgba(15, 23, 42, 0.94);
+backdrop-filter: blur(8px);
+border-bottom: 1px solid var(--border);
+padding: 0.9rem 1.25rem;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 0.75rem;
+}
+@media (max-width: 640px) {
+header { padding: 1.2rem 1rem; min-height: 70px; }
+header h1 { font-size: 1.38rem; }
+}
+header h1 {
+font-size: 1.2rem;
+font-weight: 700;
+letter-spacing: -0.01em;
+display: flex;
+align-items: center;
+gap: 0.5rem;
+}
+.version-pill {
+font-size: 0.72rem;
+background: var(--accent);
+color: var(--accent-fg);
+padding: 0.15rem 0.5rem;
+border-radius: 999px;
+font-weight: 700;
+}
+.container {
+max-width: 1120px;
+margin: 0 auto;
+padding: 1.25rem;
+display: grid;
+gap: 1.25rem;
+}
+.panel {
+background: var(--surface);
+border: 1px solid var(--border);
+border-radius: 0.75rem;
+padding: 1rem 1.25rem;
+}
+.panel-title {
+font-size: 0.85rem;
+text-transform: uppercase;
+letter-spacing: 0.05em;
+color: var(--muted);
+margin-bottom: 0.75rem;
+font-weight: 600;
+}
+.stats-grid {
+display: grid;
+grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+gap: 0.75rem;
+}
+.stat-card {
+background: var(--bg);
+border: 1px solid var(--border);
+border-radius: 0.5rem;
+padding: 0.75rem;
+}
+.stat-label { font-size: 0.75rem; color: var(--muted); }
+.stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 0.15rem; font-variant-numeric: tabular-nums; }
+.form-grid {
+display: grid;
+grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+gap: 0.75rem;
+align-items: end;
+}
+label {
+display: flex;
+flex-direction: column;
+gap: 0.3rem;
+font-size: 0.78rem;
+color: var(--muted);
+font-weight: 500;
+}
+input, select {
+background: var(--bg);
+border: 1px solid var(--border);
+color: var(--text);
+padding: 0.55rem 0.7rem;
+border-radius: 0.45rem;
+font-size: 0.9rem;
+width: 100%;
+}
+input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+button {
+cursor: pointer;
+border: 1px solid var(--border);
+background: var(--bg);
+color: var(--text);
+padding: 0.55rem 0.85rem;
+border-radius: 0.45rem;
+font-size: 0.85rem;
+font-weight: 600;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 0.4rem;
+}
+button:hover { background: var(--surface-hover); }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.status-pill {
+border-radius: 999px;
+padding: 0.38rem 0.75rem;
+font-size: 0.78rem;
+font-weight: 700;
+border: 1px solid transparent;
+}
+.status-Completed { background: rgba(34,197,94,0.16); color: #4ade80; border-color: rgba(34,197,94,0.4); }
+.status-InProgress { background: rgba(59,130,246,0.16); color: #60a5fa; border-color: rgba(59,130,246,0.4); }
+.status-NotStartedYet { background: rgba(148,163,184,0.16); color: #cbd5e1; border-color: rgba(148,163,184,0.4); }
+.status-OnHold { background: rgba(245,158,11,0.16); color: #fbbf24; border-color: rgba(245,158,11,0.4); }
+.status-Dropped { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.4); }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: space-between; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 1rem; }
+.media-card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.75rem; overflow: hidden; display: flex; flex-direction: column; }
+.poster-wrap { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #0b1120; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.poster-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.poster-fallback { padding: 0.75rem; text-align: center; font-size: 0.8rem; color: var(--muted); }
+.spinner { width: 24px; height: 24px; border: 3px solid rgba(56, 189, 248, 0.25); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.75s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.card-body { padding: 0.9rem; display: flex; flex-direction: column; gap: 0.55rem; flex: 1; }
+.card-title { font-size: 1rem; font-weight: 700; }
+.card-meta { font-size: 0.78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.ext-links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: auto; padding-top: 0.4rem; }
+.ext-links a { font-size: 0.72rem; color: var(--accent); text-decoration: none; border: 1px solid var(--border); padding: 0.2rem 0.5rem; border-radius: 0.35rem; background: var(--bg); }
+.ext-links a:hover { border-color: var(--accent); }
+.badge-rule { font-size: 0.7rem; background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); padding: 0.15rem 0.45rem; border-radius: 0.35rem; display: inline-block; }
+</style></head>
+<body><header><h1>Media Tracker <span class="version-pill">v25</span></h1>
+<div id="headerSpinner" class="spinner" style="display:none" aria-label="Loading"></div></header>
+<main class="container"><section class="panel" aria-label="Statistics Panel"><div class="panel-title">Month-Wise &amp; Year-Wise Stats</div>
+<div class="stats-grid" id="statsGrid"></div></section>
+<section class="panel" aria-label="Add Media Form"><div class="panel-title">Log Media Entry</div>
+<form id="mediaForm" class="form-grid"><label>Title<input id="titleInput" type="text" placeholder="e.g., FMA Fullmetal Edition Vol. 1" required /></label>
+<label>Format (Auto-Detected)<select id="formatSelect"><option value="Anime">Anime</option><option value="Manga">Manga</option><option value="Graphic Novel">Graphic Novel</option><option value="Movie">Movie</option><option value="TV Series">TV Series</option><option value="Book">Book</option></select></label>
+<label>Month<select id="monthSelect"><option value="January" selected>January</option><option value="February">February</option><option value="March">March</option><option value="April">April</option><option value="May">May</option><option value="June">June</option><option value="July">July</option><option value="August">August</option><option value="September">September</option><option value="October">October</option><option value="November">November</option><option value="December">December</option></select></label>
+<label>Year<select id="yearSelect"><option value="2025">2025</option><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select></label>
+<div><span style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:0.3rem;">Status (Click to Cycle)</span>
+<button type="button" id="formStatusBtn" class="status-pill status-NotStartedYet" style="width:100%;">Not Started Yet</button></div>
+<button type="submit" class="primary">Add Entry</button></form></section>
+<section class="panel filter-bar" aria-label="Filters"><div style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;"><select id="filterMonth" aria-label="Filter Month" style="width:auto;"><option value="ALL">All Months</option><option value="January" selected>January</option><option value="February">February</option><option value="March">March</option><option value="April">April</option><option value="May">May</option><option value="June">June</option><option value="July">July</option><option value="August">August</option><option value="September">September</option><option value="October">October</option><option value="November">November</option><option value="December">December</option></select>
+<select id="filterYear" aria-label="Filter Year" style="width:auto;"><option value="ALL">All Years</option><option value="2025">2025</option><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select>
+<button type="button" id="filterStatusBtn" class="status-pill status-NotStartedYet">Filter: All Statuses</button></div>
+<div id="resultCount" style="font-size:0.82rem;color:var(--muted);"></div></section>
+<section class="cards-grid" id="cardsGrid" aria-label="Media Entries"></section></main>
+<script>
+const STATUSES = ["Completed", "In Progress", "Not Started Yet", "On Hold", "Dropped"];
+const FILTER_STATUSES = ["ALL", ...STATUSES];
+let formStatusIndex = 2;
+let filterStatusIndex = 0;
+
+const entries = [
+{ id: "1", title: "Fullmetal Alchemist: Fullmetal Edition, Vol. 1", format: "Manga", month: "January", year: "2027", status: "Completed", ruleTag: "FMA Fullmetal Edition Vol. 1 Hardcover", searchQuery: "Fullmetal Alchemist Fullmetal Edition Vol 1 hardcover", posterCandidates: ["https://covers.openlibrary.org/b/isbn/9781421597133-L.jpg"] },
+{ id: "2", title: "Akira 35th Anniversary Box Set", format: "Manga", month: "January", year: "2027", status: "In Progress", ruleTag: "Akira 35th Anniversary Box Set", searchQuery: "Akira 35th Anniversary Box Set", posterCandidates: ["https://covers.openlibrary.org/b/isbn/9781632364616-L.jpg"] },
+{ id: "3", title: "Berserk Deluxe Edition Vol. 1", format: "Manga", month: "January", year: "2027", status: "Not Started Yet", ruleTag: "Berserk Deluxe Hardcover", searchQuery: "Berserk Deluxe Edition Hardcover", posterCandidates: ["https://covers.openlibrary.org/b/isbn/9781506711980-L.jpg"] },
+{ id: "4", title: "BLAME! Master Edition Vol. 1", format: "Manga", month: "January", year: "2027", status: "On Hold", ruleTag: "BLAME! Master Edition", searchQuery: "BLAME Master Edition", posterCandidates: ["https://covers.openlibrary.org/b/isbn/9781942993773-L.jpg"] },
+{ id: "5", title: "On a Sunbeam", format: "Graphic Novel", month: "January", year: "2027", status: "Completed", ruleTag: "Hardcover Binding Search", searchQuery: "On a Sunbeam Tillie Walden hardcover binding", posterCandidates: ["https://covers.openlibrary.org/b/isbn/9781250178138-L.jpg"] },
+{ id: "6", title: "Dune: Part Three", format: "Movie", month: "January", year: "2027", status: "Not Started Yet", ruleTag: "Dune 3 Year Lock (2027)", searchQuery: "Dune Part Three", posterCandidates: [] }
+];
+
+function statusClass(s) { return "status-" + s.replace(/\s+/g, ""); }
+
+function applySpecialEditionRules(title, currentFormat, currentYear) {
+const lower = title.toLowerCase();
+let format = currentFormat;
+let year = currentYear;
+let ruleTag = "";
+let searchQuery = title;
+if (lower.includes("fma") || lower.includes("fullmetal edition")) {
+format = "Manga"; ruleTag = "FMA Fullmetal Edition Vol. 1 Hardcover"; searchQuery = "Fullmetal Alchemist Fullmetal Edition Vol 1 hardcover";
+} else if (lower.includes("akira") && (lower.includes("35th") || lower.includes("box"))) {
+format = "Manga"; ruleTag = "Akira 35th Anniversary Box Set"; searchQuery = "Akira 35th Anniversary Box Set";
+} else if (lower.includes("berserk") && lower.includes("deluxe")) {
+format = "Manga"; ruleTag = "Berserk Deluxe Hardcover"; searchQuery = "Berserk Deluxe Edition Hardcover";
+} else if (lower.includes("blame") && lower.includes("master")) {
+format = "Manga"; ruleTag = "BLAME! Master Edition"; searchQuery = "BLAME Master Edition";
+} else if (lower.includes("on a sunbeam")) {
+format = "Graphic Novel"; ruleTag = "Hardcover Binding Search"; searchQuery = "On a Sunbeam Tillie Walden hardcover binding";
+} else if (lower.includes("dune 3") || lower.includes("dune: part three") || lower.includes("dune messiah")) {
+format = "Movie"; year = "2027"; ruleTag = "Dune 3 Year Lock (2027)";
+} else if (/\b(vol\.?|volume|chapter|omnibus|deluxe|manga|edition)\b/i.test(lower)) {
+format = "Manga";
+} else if (/\b(season|s0\d|episode|series)\b/i.test(lower)) {
+format = "TV Series";
+} else if (/\b(anime|ova|cour)\b/i.test(lower)) {
+format = "Anime";
+} else if (/\b(movie|film|part\s+(two|three|2|3))\b/i.test(lower)) {
+format = "Movie";
+} else if (/\b(graphic novel|comic)\b/i.test(lower)) {
+format = "Graphic Novel";
+}
+return { format, year, ruleTag, searchQuery };
+}
+
+function buildExternalLinks(entry) {
+const q = encodeURIComponent(entry.searchQuery || entry.title);
+return [
+{ label: "MAL", url: "https://myanimelist.net/search/all?q=" + q },
+{ label: "AniList", url: "https://anilist.co/search/manga?search=" + q },
+{ label: "IMDb", url: "https://www.imdb.com/find/?q=" + q },
+{ label: "Goodreads", url: "https://www.goodreads.com/search?q=" + q }
+];
+}
+
+function attachThreeLayerPoster(container, entry) {
+const spinner = document.createElement("div");
+spinner.className = "spinner";
+container.appendChild(spinner);
+const candidates = [...(entry.posterCandidates || [])];
+const q = encodeURIComponent(entry.searchQuery || entry.title);
+candidates.push("https://covers.openlibrary.org/b/title/" + q + "-M.jpg?default=false");
+let idx = 0;
+const img = document.createElement("img");
+img.alt = entry.title + " poster";
+img.style.display = "none";
+function tryNextLayer() {
+if (idx >= candidates.length) {
+spinner.remove(); img.remove();
+const fallback = document.createElement("div");
+fallback.className = "poster-fallback";
+fallback.textContent = entry.format + " • " + entry.title;
+container.appendChild(fallback);
+return;
+}
+img.src = candidates[idx++];
+}
+img.onload = () => {
+if (img.naturalWidth > 1 && img.naturalHeight > 1) { spinner.remove(); img.style.display = "block"; }
+else { tryNextLayer(); }
+};
+img.onerror = () => tryNextLayer();
+container.appendChild(img);
+tryNextLayer();
+}
+
+function renderStats() {
+const activeMonth = document.getElementById("filterMonth").value;
+const activeYear = document.getElementById("filterYear").value;
+const yearEntries = activeYear === "ALL" ? entries : entries.filter(e => e.year === activeYear);
+const monthEntries = yearEntries.filter(e => activeMonth === "ALL" || e.month === activeMonth);
+const stats = [
+{ label: (activeMonth === "ALL" ? "All Months" : activeMonth) + " Total", value: monthEntries.length },
+{ label: (activeMonth === "ALL" ? "All Months" : activeMonth) + " Completed", value: monthEntries.filter(e => e.status === "Completed").length },
+{ label: (activeMonth === "ALL" ? "All Months" : activeMonth) + " In Progress", value: monthEntries.filter(e => e.status === "In Progress").length },
+{ label: (activeYear === "ALL" ? "All Years" : activeYear) + " Total", value: yearEntries.length },
+{ label: (activeYear === "ALL" ? "All Years" : activeYear) + " Completed", value: yearEntries.filter(e => e.status === "Completed").length }
+];
+const grid = document.getElementById("statsGrid");
+grid.replaceChildren();
+stats.forEach(s => {
+const card = document.createElement("div");
+card.className = "stat-card";
+const lbl = document.createElement("div");
+lbl.className = "stat-label";
+lbl.textContent = s.label;
+const val = document.createElement("div");
+val.className = "stat-value";
+val.textContent = String(s.value);
+card.append(lbl, val);
+grid.appendChild(card);
+});
+}
+
+function renderCards() {
+const activeMonth = document.getElementById("filterMonth").value;
+const activeYear = document.getElementById("filterYear").value;
+const activeStatus = FILTER_STATUSES[filterStatusIndex];
+const filtered = entries.filter(e => {
+if (activeMonth !== "ALL" && e.month !== activeMonth) return false;
+if (activeYear !== "ALL" && e.year !== activeYear) return false;
+if (activeStatus !== "ALL" && e.status !== activeStatus) return false;
+return true;
+});
+document.getElementById("resultCount").textContent = filtered.length + " item" + (filtered.length === 1 ? "" : "s");
+const grid = document.getElementById("cardsGrid");
+grid.replaceChildren();
+filtered.forEach(entry => {
+const card = document.createElement("article");
+card.className = "media-card";
+const posterWrap = document.createElement("div");
+posterWrap.className = "poster-wrap";
+attachThreeLayerPoster(posterWrap, entry);
+card.appendChild(posterWrap);
+
+const body = document.createElement("div");
+body.className = "card-body";
+
+const titleEl = document.createElement("div");
+titleEl.className = "card-title";
+titleEl.textContent = entry.title;
+body.appendChild(titleEl);
+
+const metaEl = document.createElement("div");
+metaEl.className = "card-meta";
+metaEl.textContent = entry.format + " • " + entry.month + " " + entry.year;
+body.appendChild(metaEl);
+
+if (entry.ruleTag) {
+const ruleEl = document.createElement("span");
+ruleEl.className = "badge-rule";
+ruleEl.textContent = entry.ruleTag;
+body.appendChild(ruleEl);
+}
+
+const statusBtn = document.createElement("button");
+statusBtn.type = "button";
+statusBtn.className = "status-pill " + statusClass(entry.status);
+statusBtn.textContent = entry.status;
+statusBtn.addEventListener("click", () => {
+entry.status = STATUSES[(STATUSES.indexOf(entry.status) + 1) % STATUSES.length];
+renderStats();
+renderCards();
+});
+body.appendChild(statusBtn);
+
+const linksRow = document.createElement("div");
+linksRow.className = "ext-links";
+buildExternalLinks(entry).forEach(link => {
+const a = document.createElement("a");
+a.href = link.url;
+a.target = "_blank";
+a.rel = "noopener noreferrer";
+a.textContent = link.label;
+linksRow.appendChild(a);
+});
+body.appendChild(linksRow);
+
+card.appendChild(body);
+grid.appendChild(card);
+});
+}
+
+const titleInput = document.getElementById("titleInput");
+const formatSelect = document.getElementById("formatSelect");
+const yearSelect = document.getElementById("yearSelect");
+titleInput.addEventListener("input", () => {
+const evaluated = applySpecialEditionRules(titleInput.value, formatSelect.value, yearSelect.value);
+formatSelect.value = evaluated.format;
+yearSelect.value = evaluated.year;
+});
+
+const formStatusBtn = document.getElementById("formStatusBtn");
+formStatusBtn.addEventListener("click", () => {
+formStatusIndex = (formStatusIndex + 1) % STATUSES.length;
+const st = STATUSES[formStatusIndex];
+formStatusBtn.textContent = st;
+formStatusBtn.className = "status-pill " + statusClass(st);
+});
+
+const filterStatusBtn = document.getElementById("filterStatusBtn");
+filterStatusBtn.addEventListener("click", () => {
+filterStatusIndex = (filterStatusIndex + 1) % FILTER_STATUSES.length;
+const st = FILTER_STATUSES[filterStatusIndex];
+filterStatusBtn.textContent = st === "ALL" ? "Filter: All Statuses" : "Filter: " + st;
+filterStatusBtn.className = "status-pill " + (st === "ALL" ? "status-NotStartedYet" : statusClass(st));
+renderCards();
+});
+
+document.getElementById("filterMonth").addEventListener("change", () => { renderStats(); renderCards(); });
+document.getElementById("filterYear").addEventListener("change", () => { renderStats(); renderCards(); });
+
+document.getElementById("mediaForm").addEventListener("submit", (e) => {
+e.preventDefault();
+const rawTitle = titleInput.value.trim();
+if (!rawTitle) return;
+const spinner = document.getElementById("headerSpinner");
+spinner.style.display = "inline-block";
+const evaluated = applySpecialEditionRules(rawTitle, formatSelect.value, yearSelect.value);
+entries.unshift({
+id: String(Date.now()),
+title: rawTitle,
+format: evaluated.format,
+month: document.getElementById("monthSelect").value,
+year: evaluated.year,
+status: STATUSES[formStatusIndex],
+ruleTag: evaluated.ruleTag,
+searchQuery: evaluated.searchQuery,
+posterCandidates: []
+});
+titleInput.value = "";
+renderStats();
+renderCards();
+setTimeout(() => { spinner.style.display = "none"; }, 220);
+});
+
+if ("serviceWorker" in navigator) {
+window.addEventListener("load", () => {
+navigator.serviceWorker.register("./sw.js").catch(() => {});
+});
+}
+
+renderStats();
+renderCards();
+</script></body></html>
