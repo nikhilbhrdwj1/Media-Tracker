@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
-  <title>Media Tracker v29</title>
+  <title>Media Tracker v30</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
     :root {
@@ -129,7 +129,7 @@
 </head>
 <body>
   <header>
-    <h1>📚 Media Tracker v29</h1>
+    <h1>📚 Media Tracker v30</h1>
     <div class="top-actions">
       <button id="installBtn" class="hidden">📲 Install App</button>
       <button onclick="exportCSV()">⬇ Export CSV</button>
@@ -680,10 +680,12 @@
 
     async function searchTV(q) {
       const d = await getJSON(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`);
-      return d.map(x => x.show).filter(s => !(s.type === 'Animation' && s.language === 'Japanese')).slice(0, 3).map(s => ({
-        format: 'TV Show', title: s.name, year: (s.premiered || '').slice(0, 4), poster: s.image?.medium,
-        imdbID: s.externals?.imdb, runtime: s.runtime ? `${s.runtime} min/ep` : ''
-      }));
+      return d.map(x => x.show)
+        .filter(s => s.language === 'English' || (!s.language && s.type !== 'Animation'))
+        .slice(0, 3).map(s => ({
+          format: 'TV Show', title: s.name, year: (s.premiered || '').slice(0, 4), poster: s.image?.medium,
+          imdbID: s.externals?.imdb, runtime: s.runtime ? `${s.runtime} min/ep` : ''
+        }));
     }
 
     async function searchMovies(q) {
@@ -695,9 +697,16 @@
       }));
     }
 
+    const isEnglishDoc = doc => {
+      const langs = doc.language;
+      if (!langs || !langs.length) return true;
+      return langs.some(l => /^(eng|en)$/i.test(String(l)));
+    };
+
     async function searchBooks(q) {
-      const d = await getJSON(`https://openlibrary.org/search.json?limit=6&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median,ratings_average,subject&q=${encodeURIComponent(q)}`);
-      return d.docs.map(x => ({
+      const d = await getJSON(`https://openlibrary.org/search.json?limit=12&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median,ratings_average,subject,language&q=${encodeURIComponent(q)}`);
+      const docs = (d.docs || []).filter(isEnglishDoc);
+      return docs.slice(0, 6).map(x => ({
         format: (x.subject || []).some(s => /manga/i.test(s)) ? 'Manga'
           : (x.subject || []).some(s => /graphic novels?|comics/i.test(s)) ? 'Graphic Novel' : 'Book',
         olKey: x.key, title: x.title, author: x.author_name?.[0], year: x.first_publish_year, pages: x.number_of_pages_median,
@@ -715,16 +724,18 @@
       if ($('title').value.trim().length >= 3) searchTimer = setTimeout(runSearch, 450);
     }
 
+    const seriesTitleOf = raw => parseTitle(raw).q.trim() || raw.trim();
+
     async function runSearch() {
       const seq = ++searchSeq;
       const { q, suffix, hint, editionHint } = parseTitle($('title').value);
-      const rawQ = $('title').value.trim();
+      const seriesQ = q.trim() || $('title').value.trim();
       $('results').textContent = 'Searching…';
       const settled = await Promise.allSettled([
-        searchMovies(q),
-        searchTV(q),
-        searchAniList(q),
-        searchBooks(rawQ)
+        searchMovies(seriesQ),
+        searchTV(seriesQ),
+        searchAniList(seriesQ),
+        searchBooks(seriesQ)
       ]);
       if (seq !== searchSeq) return;
       let list = settled.flatMap(r => r.status === 'fulfilled' ? r.value : []);
@@ -815,12 +826,20 @@
           set('rt', d.Ratings?.find(x => x.Source === 'Rotten Tomatoes')?.Value);
           if (r.format === 'Movie') set('runtime', d.Runtime);
         } else {
-          const d = await getJSON(`https://www.googleapis.com/books/v1/volumes?maxResults=5&q=${encodeURIComponent(`intitle:${r.title} ${r.author || ''}`)}`);
-          const item = d.items?.find(x => x.volumeInfo.averageRating);
-          if (item) {
+          const baseTitle = seriesTitleOf(r.title);
+          const gbQuery = `intitle:${baseTitle}${r.author ? ' inauthor:' + r.author : ''}`;
+          const d = await getJSON(`https://www.googleapis.com/books/v1/volumes?maxResults=8&langRestrict=en&q=${encodeURIComponent(gbQuery)}`);
+          const item = (d.items || []).find(x => x.volumeInfo?.averageRating) || (d.items || [])[0];
+          if (item?.volumeInfo?.averageRating) {
             set('gbRating', item.volumeInfo.averageRating);
-            if (item.volumeInfo.infoLink) draftUrls.gbUrl = normalizePosterUrl(item.volumeInfo.infoLink);
-            if (item.volumeInfo.pageCount && !$('pages').value) set('pages', item.volumeInfo.pageCount);
+          }
+          if (item?.volumeInfo?.infoLink) draftUrls.gbUrl = normalizePosterUrl(item.volumeInfo.infoLink);
+          if (item?.volumeInfo?.pageCount && !$('pages').value) set('pages', item.volumeInfo.pageCount);
+          if (!r.olRating && r.olKey) {
+            try {
+              const work = await getJSON(`https://openlibrary.org${r.olKey}/ratings.json`);
+              if (work?.summary?.average) set('olRating', Number(work.summary.average).toFixed(2));
+            } catch (err) {}
           }
         }
       } catch (e) {
@@ -863,30 +882,75 @@
     }
 
     async function fetchRatings() {
-      const title = $('title').value.trim();
-      if (!title) return showToast('Enter a title first');
+      const rawTitle = $('title').value.trim();
+      if (!rawTitle) return showToast('Enter a title first');
+      const seriesTitle = seriesTitleOf(rawTitle);
       const format = $('format').value;
-      showToast('Fetching ratings...');
-      await runSearch();
-      const matchIdx = results.findIndex(r => r.format === format && r.exact);
-      if (matchIdx >= 0) {
-        await pick(matchIdx);
-        showToast('Ratings updated');
-        return;
-      }
-      if (groupOf(format) === 'book') {
-        try {
-          const d = await getJSON(`https://www.googleapis.com/books/v1/volumes?maxResults=5&q=${encodeURIComponent(`intitle:${title}`)}`);
-          const item = d.items?.find(x => x.volumeInfo.averageRating);
-          if (item) {
-            $('gbRating').value = item.volumeInfo.averageRating;
-            if (item.volumeInfo.infoLink) draftUrls.gbUrl = normalizePosterUrl(item.volumeInfo.infoLink);
-            showToast('Fetched Google Books rating');
-            return;
+      const g = groupOf(format);
+      showToast('Fetching series ratings…');
+
+      let updated = false;
+      try {
+        if (g === 'screen') {
+          const key = $('omdbKey').value.trim();
+          if (key) {
+            const typeParam = format === 'Movie' ? '&type=movie' : '&type=series';
+            const d = await getJSON(`https://www.omdbapi.com/?apikey=${encodeURIComponent(key)}&t=${encodeURIComponent(seriesTitle)}${typeParam}`);
+            if (d.Response !== 'False') {
+              if (d.imdbRating && d.imdbRating !== 'N/A') { $('imdb').value = d.imdbRating; updated = true; }
+              const rtVal = d.Ratings?.find(x => x.Source === 'Rotten Tomatoes')?.Value;
+              if (rtVal) { $('rt').value = rtVal; updated = true; }
+              if (d.imdbID) {
+                draftUrls.imdbUrl = `https://www.imdb.com/title/${encodeURIComponent(d.imdbID)}/`;
+                draftUrls.rtUrl = `https://www.rottentomatoes.com/search?search=${encodeURIComponent(seriesTitle)}`;
+              }
+            }
           }
-        } catch (e) {}
+        } else if (g === 'jp') {
+          const kind = format === 'Anime' ? 'ANIME' : 'MANGA';
+          const query = `query($q:String,$type:MediaType){Page(perPage:3){media(search:$q,type:$type){id idMal averageScore meanScore title{english romaji} siteUrl}}}`;
+          const d = await getJSON('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query, variables: { q: seriesTitle, type: kind } })
+          });
+          const media = d.data?.Page?.media?.[0];
+          if (media) {
+            const score = media.averageScore || media.meanScore;
+            if (score) { $('anilist').value = score; updated = true; }
+            if (media.siteUrl) draftUrls.anilistUrl = media.siteUrl;
+            if (media.idMal) {
+              const jikan = await getJSON(`https://api.jikan.moe/v4/${kind.toLowerCase()}/${media.idMal}`);
+              if (jikan.data?.score) { $('mal').value = jikan.data.score; updated = true; }
+              if (jikan.data?.url) draftUrls.malUrl = jikan.data.url;
+            }
+          }
+        } else {
+          const d = await getJSON(`https://www.googleapis.com/books/v1/volumes?maxResults=8&langRestrict=en&q=${encodeURIComponent(`intitle:${seriesTitle}`)}`);
+          const item = (d.items || []).find(x => x.volumeInfo?.averageRating);
+          if (item?.volumeInfo?.averageRating) {
+            $('gbRating').value = item.volumeInfo.averageRating;
+            updated = true;
+          }
+          if (item?.volumeInfo?.infoLink) draftUrls.gbUrl = normalizePosterUrl(item.volumeInfo.infoLink);
+
+          const ol = await getJSON(`https://openlibrary.org/search.json?limit=5&fields=key,ratings_average&q=${encodeURIComponent(seriesTitle)}`);
+          const olDoc = (ol.docs || []).find(x => x.ratings_average) || ol.docs?.[0];
+          if (olDoc?.ratings_average) {
+            $('olRating').value = Number(olDoc.ratings_average).toFixed(2);
+            updated = true;
+          }
+          if (olDoc?.key) draftUrls.olUrl = `https://openlibrary.org${olDoc.key}`;
+        }
+      } catch (e) {}
+
+      if (updated) {
+        showRatingFields();
+        showToast('Series ratings updated');
+      } else {
+        await runSearch();
+        showToast('No rating found automatically — select a match or enter manually');
       }
-      showToast('Tap the right match in the list to fetch ratings');
     }
 
     function normalizePosterUrl(url) {
