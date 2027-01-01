@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
-  <title>Media Tracker v30</title>
+  <title>Media Tracker v31</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
     :root {
@@ -129,7 +129,7 @@
 </head>
 <body>
   <header>
-    <h1>📚 Media Tracker v30</h1>
+    <h1>📚 Media Tracker v31</h1>
     <div class="top-actions">
       <button id="installBtn" class="hidden">📲 Install App</button>
       <button onclick="exportCSV()">⬇ Export CSV</button>
@@ -241,7 +241,7 @@
           </div>
           <div class="field" style="margin-bottom:0;">
             <label>Total Chapters (e.g., 100)</label>
-            <input type="number" id="chapTotal" min="0" step="1" placeholder="100" />
+            <input type="text" id="chapTotal" min="0" step="1" placeholder="100" />
           </div>
         </div>
         <div class="meta-line" style="margin-top:8px; margin-bottom:0;">
@@ -645,16 +645,42 @@
     }
 
     function parseTitle(raw) {
-      let q = raw.trim(), suffix = '', hint = '', editionHint = '';
-      const h = q.match(/\s+\(?(audiobook|graphic novel|manga|anime)\)?$/i);
+      let q = raw.trim(), suffix = '', hint = '', volume = '';
+      const h = q.match(/[\s,]+\(?(audiobook|graphic novel|manga|anime)\)?$/i);
       if (h) { hint = h[1].toLowerCase(); q = q.slice(0, h.index); }
-      const edMatch = q.match(/\s+(2\s*[-–]?\s*in\s*[-–]?\s*1(\s+hardcover)?|3\s*[-–]?\s*in\s*[-–]?\s*1(\s+omnibus)?|(deluxe|omnibus|collector'?s)(\s+(edition|hardcover))?(\s+vol(ume|\.)?\s*\d+)?|vol(ume|\.)?\s*\d+|season\s*\d+)$/i);
-      if (edMatch) {
-        suffix = edMatch[1];
-        editionHint = detectEditionFromText(suffix);
-        q = q.slice(0, edMatch.index).trim();
-      }
-      return { q, suffix, hint, editionHint };
+      const m = q.match(/[\s,:(]+((deluxe|hardcover|paperback|omnibus|box\s*set|collector'?s|[23]\s*-?\s*in\s*-?\s*1|vol(ume)?\b\.?\s*\d+|book\s+\d+|season\s*\d+)\b.*)$/i);
+      if (m) { suffix = m[1]; q = q.slice(0, m.index); }
+      // "Berserk deluxe 1" or "Berserk Deluxe, Vol. 1"
+      const v = suffix.match(/(?:vol(?:ume)?\.?|book|deluxe|hardcover|paperback|omnibus|edition)\s*#?(\d+)\)?$/i);
+      if (v && !/season/i.test(suffix)) volume = String(Number(v[1]));
+      return { q: q.trim(), suffix, hint, volume, editionHint: detectEditionFromText(suffix) };
+    }
+
+    // Collected editions checked against publisher and bookseller listings. Add more here.
+    const EDITIONS = [
+      { series: 'Berserk', name: 'Berserk Deluxe', edition: 'Deluxe Hardcover', total: 14, note: 'Hardcover, 3-in-1, Dark Horse', pages1: 696, isbn1: '9781506711980' },
+      { series: 'Vinland Saga', name: 'Vinland Saga Deluxe', edition: 'Deluxe Hardcover', total: 8, note: 'Hardcover, 3-in-1, Kodansha', pages1: 688, isbn1: '9781646519781' },
+      { series: 'Vinland Saga', name: 'Vinland Saga Hardcover', edition: '2-in-1 Hardcover', total: 14, note: 'Hardcover, 2-in-1, Kodansha' }
+    ];
+
+    function editionResults(t, list) {
+      if (!t.volume && !/deluxe|hardcover|omnibus|paperback/i.test(t.suffix)) return [];
+      const n = Number(t.volume || 1);
+      const wanted = e => /deluxe/i.test(t.suffix) ? /Deluxe/.test(e.name) : /hardcover/i.test(t.suffix) ? /Hardcover/.test(e.edition) : false;
+      const matches = EDITIONS.filter(e => norm(e.series) === norm(t.q) && n <= e.total);
+      const single = matches.filter(wanted).length === 1;
+      const series = list.find(r => r.format === 'Manga' && (norm(r.title) === norm(t.q) || norm(r.alt) === norm(t.q)));
+      const out = matches.map(e => ({
+        ...(series || { format: 'Manga' }), title: `${e.name}, Vol. ${n}`, exact: single && wanted(e), wanted: wanted(e),
+        editionHint: e.edition, note: e.note, volCurrent: String(n), volTotal: e.total, volumes: 0,
+        pages: n === 1 ? e.pages1 : '', isbn: n === 1 ? e.isbn1 : '', runtime: '',
+        poster: n === 1 && e.isbn1 ? `https://covers.openlibrary.org/b/isbn/${e.isbn1}-L.jpg` : series?.poster
+      }));
+      if (series && t.volume) out.push({
+        ...series, title: `${series.title}, Vol. ${n}`, exact: false, wanted: /paperback/i.test(t.suffix),
+        editionHint: 'Paperback', note: 'Standard single volume', volCurrent: String(n), volTotal: series.volumes || '', volumes: 0, runtime: ''
+      });
+      return out.sort((a, b) => b.wanted - a.wanted);
     }
     const norm = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
@@ -666,9 +692,9 @@
 
     async function searchAniList(q) {
       const fields = 'id idMal type title{english romaji} averageScore episodes duration chapters volumes startDate{year} coverImage{large}';
-      const query = `query($q:String){a:Page(perPage:3){media(search:$q,type:ANIME){${fields}}} m:Page(perPage:3){media(search:$q,type:MANGA,format_not:NOVEL){${fields}}}}`;
+      const query = `query($q:String){a:Page(perPage:3){media(search:$q,type:ANIME){${fields}}} m:Page(perPage:6){media(search:$q,type:MANGA,format_not:NOVEL){${fields}}}}`;
       const d = await getJSON('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { q } }) });
-      return [...d.data.a.media, ...d.data.m.media].map(x => ({
+      return [...d.data.a.media, ...d.data.m.media].filter(x => x.title.english).map(x => ({
         format: x.type === 'ANIME' ? 'Anime' : 'Manga',
         title: x.title.english || x.title.romaji, alt: x.title.romaji,
         year: x.startDate.year, poster: x.coverImage.large, idAniList: x.id, idMal: x.idMal, anilist: x.averageScore,
@@ -698,8 +724,8 @@
     }
 
     const isEnglishDoc = doc => {
-      const langs = doc.language;
-      if (!langs || !langs.length) return true;
+      const langs = doc.language || [];
+      if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(doc.title || '')) return false;
       return langs.some(l => /^(eng|en)$/i.test(String(l)));
     };
 
@@ -744,14 +770,21 @@
       else if (hint) list = list.filter(r => groupOf(r.format) === 'book').map(r => ({ ...r, format: hint === 'audiobook' ? 'Audiobook' : 'Graphic Novel' }));
       else if (/season/i.test(suffix)) list = list.filter(r => r.format === 'TV Show' || r.format === 'Anime');
 
-      const exact = r => norm(r.title) === norm(q) || norm(r.alt) === norm(q) || norm(r.title) === norm(rawQ);
-      results = list.map(r => ({ ...r, exact: exact(r), suffix, editionHint: r.editionHint || editionHint })).sort((a, b) => b.exact - a.exact);
+      const exact = r => norm(r.title) === norm(q) || norm(r.alt) === norm(q);
+      const parsed = parseTitle($('title').value);
+      const editions = hint ? [] : editionResults(parsed, list);
+      if (parsed.volume) {
+        const reading = list.filter(r => ['Manga', 'Graphic Novel'].includes(r.format));
+        list = reading.length ? reading : list.filter(r => groupOf(r.format) === 'book');
+      }
+      results = [...editions, ...list.map(r => ({ ...r, exact: !parsed.volume && !editions.length && exact(r), suffix,
+        volCurrent: parsed.volume, editionHint: editions.length ? r.editionHint : r.editionHint || editionHint })).sort((x, y) => y.exact - x.exact)];
 
       const failed = settled.some(r => r.status === 'rejected');
       $('results').innerHTML = results.map((r, i) => `
         <button type="button" onmousedown="event.preventDefault()" onclick="pick(${i})">
           ${r.poster ? `<img src="${escapeHtml(normalizePosterUrl(r.poster))}" alt="" />` : ''}
-          <span>${escapeHtml(r.title)}<br><small>${[r.format, r.editionHint, r.year, r.pages ? r.pages + 'p' : '', r.author].filter(Boolean).map(escapeHtml).join(' · ')}</small></span>
+          <span>${escapeHtml(r.title)}<br><small>${[r.format, r.note || r.editionHint, r.year, r.pages ? r.pages + 'p' : '', r.author].filter(Boolean).map(escapeHtml).join(' · ')}</small></span>
         </button>`).join('') || 'No matches. You can still fill in the entry yourself.';
       if (failed) $('results').insertAdjacentHTML('beforeend', '<small>Some sources didn’t respond.</small>');
       if (!$('omdbKey').value) $('results').insertAdjacentHTML('beforeend', '<small>Add an OMDb key below to include movies.</small>');
@@ -767,11 +800,15 @@
       if (!r) return;
       results = []; $('results').innerHTML = '';
       const seq = ++searchSeq;
-      $('title').value = r.suffix && !norm(r.title).includes(norm(r.suffix)) ? `${r.title} ${r.suffix}` : r.title;
+      $('title').value = !r.note && r.suffix && !norm(r.title).includes(norm(r.suffix)) ? `${r.title} ${r.suffix}` : r.title;
       $('format').value = r.format;
       RATING_IDS.forEach(id => { $(id).value = ''; });
       $('runtime').value = r.runtime || '';
-      if (r.pages) $('pages').value = r.pages;
+      $('pages').value = r.pages || '';
+      ['volCurrent', 'volTotal', 'chapCurrent', 'chapTotal'].forEach(id => { $(id).value = ''; });
+      baseSingleVolumes = 0;
+      $('edition').value = 'Single';
+      $('editionCustomWrap').classList.add('hidden');
       if (r.editionHint) {
         $('edition').value = r.editionHint;
         $('editionCustomWrap').classList.toggle('hidden', r.editionHint !== 'Custom');
@@ -781,6 +818,8 @@
         onEditionChange();
       }
       if (r.chapters) $('chapTotal').value = r.chapters;
+      $('volCurrent').value = r.volCurrent || '';
+      if (r.volTotal) $('volTotal').value = r.volTotal;
       if (r.poster && !$('posterUrl').value.startsWith('data:')) $('posterUrl').value = normalizePosterUrl(r.poster);
       $('anilist').value = r.anilist || '';
       $('olRating').value = r.olRating || '';
@@ -799,7 +838,8 @@
         draftUrls.anilistUrl = `https://anilist.co/${kind}/${r.idAniList}`;
       }
       if (r.olKey) draftUrls.olUrl = `https://openlibrary.org${r.olKey}`;
-      draftUrls.grUrl = `https://www.goodreads.com/search?q=${encodeURIComponent($('title').value)}`;
+      draftUrls.grUrl = r.isbn ? `https://www.goodreads.com/book/isbn/${r.isbn}`
+        : `https://www.goodreads.com/search?q=${encodeURIComponent($('title').value)}`;
       draftUrls.koboUrl = `https://www.kobo.com/search?query=${encodeURIComponent($('title').value)}`;
 
       showRatingFields();
@@ -808,7 +848,8 @@
       try {
         if (r.idMal) {
           const kind = r.format === 'Anime' ? 'anime' : 'manga';
-          const d = await getJSON(`https://api.jikan.moe/v4/${kind}/${r.idMal}`);
+          const malApi = `https://api.jikan.moe/v4/${kind}/${r.idMal}`;
+          const d = await getJSON(malApi).catch(() => new Promise(done => setTimeout(done, 1500)).then(() => getJSON(malApi)));
           set('mal', d.data.score);
           if (d.data.url) draftUrls.malUrl = d.data.url;
           if (d.data.volumes && !baseSingleVolumes) {
@@ -1162,8 +1203,7 @@
               ['Kobo', e.koboRating, u.koboUrl || `https://www.kobo.com/search?query=${q}`]
             ];
       return defs
-        .filter(([, val]) => val)
-        .map(([label, val, href]) => `<a class="rating-link" href="${escapeHtml(normalizePosterUrl(href))}" target="_blank" rel="noopener">${escapeHtml(label)} ${escapeHtml(val)}</a>`)
+        .map(([label, val, href]) => `<a class="rating-link" href="${escapeHtml(normalizePosterUrl(href))}" target="_blank" rel="noopener">${escapeHtml(label)}: ${escapeHtml(val || '—')}</a>`)
         .join('');
     }
 
@@ -1202,8 +1242,14 @@
         const dateBadge = formatMonthYear(e.completedMonth, e.completedYear);
         const ratingsHtml = ratingLinksFor(e);
         const safeId = escapeHtml(e.id);
-        const volText = (e.volCurrent || e.volTotal) ? `Vol ${e.volCurrent || '?'}${e.volTotal ? ` of ${e.volTotal}` : ''}` : '';
-        const chapText = (e.chapCurrent || e.chapTotal) ? `Ch ${e.chapCurrent || '?'}${e.chapTotal ? ` of ${e.chapTotal}` : ''}` : '';
+        const of = (c, t) => `${c || '—'} of ${t || '—'}`;
+        const reads = isReadingFormat(e.format);
+        const details = [
+          ...(reads && e.format !== 'Audiobook' ? [['Volume', of(e.volCurrent, e.volTotal)]] : []),
+          ...(e.format === 'Manga' ? [['Chapters', of(e.chapCurrent, e.chapTotal)]] : []),
+          ...(reads && e.format !== 'Audiobook' ? [['Pages', e.pages || '—']] : []),
+          ...(!reads || e.format === 'Audiobook' ? [['Runtime', e.runtime || '—']] : [])
+        ];
         return `
           <div class="media-item">
             <div class="poster-box">
@@ -1218,12 +1264,8 @@
                   <span class="badge ${e.status === 'Completed' ? 'done' : ''}">${escapeHtml(e.status)}</span>
                   ${dateBadge ? `<span class="badge date">📅 ${escapeHtml(dateBadge)}</span>` : ''}
                 </div>
-                ${(volText || chapText) ? `<div class="progress-pill">${volText ? `<span>📚 ${escapeHtml(volText)}</span>` : ''}${chapText ? `<span>📖 ${escapeHtml(chapText)}</span>` : ''}</div>` : ''}
-                <div class="meta-line">
-                  ${e.pages ? `📄 ${escapeHtml(e.pages)}p ` : ''}
-                  ${e.runtime ? `⏱ ${escapeHtml(e.runtime)} ` : ''}
-                  ${ratingsHtml ? `<div>${ratingsHtml}</div>` : ''}
-                </div>
+                <div class="meta-line">${details.map(([k, v]) => `<div><strong>${k}:</strong> ${escapeHtml(v)}</div>`).join('')}</div>
+                <div class="meta-line">${ratingsHtml}</div>
                 ${e.notes ? `<div class="meta-line" style="color:#cbd5e1;">${escapeHtml(e.notes)}</div>` : ''}
               </div>
               <div>
