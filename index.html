@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0b1020" />
-  <title>Media Tracker v32.7</title>
+  <title>Media Tracker v32.8</title>
   <link rel="manifest" href="manifest.json" />
   <style>
     :root {
@@ -156,6 +156,20 @@
       word-break: normal;
     }
     .search-item-title { font-size: 13px; font-weight: 600; }
+    .search-result-labels { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 3px; }
+    .search-kind {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      border-radius: 999px;
+      background: rgba(167, 139, 250, 0.13);
+      color: #d7c8ff;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: 0.03em;
+    }
+    .search-source { color: var(--muted); font-size: 10px; }
     .search-progress {
       height: 4px;
       overflow: hidden;
@@ -327,7 +341,7 @@
   <header>
     <div>
       <strong style="font-size:18px;">Media Tracker</strong>
-      <span class="badge pub" style="margin-left:6px;">v32.7</span>
+      <span class="badge pub" style="margin-left:6px;">v32.8</span>
     </div>
     <nav class="nav-tabs" id="navTabs"></nav>
   </header>
@@ -459,7 +473,7 @@
 
     const searchSource = makeSelect('searchSource', [
       ['all', 'Auto All Sources'],
-      ['anilist', 'AniList Manga'],
+      ['anilist', 'AniList (Manga/Anime)'],
       ['jikan', 'Jikan (Anime/Manga)'],
       ['gbooks', 'Google Books'],
       ['openlib', 'Open Library'],
@@ -668,6 +682,7 @@
     }
 
     let activeSearchId = 0;
+    let searchDebounceTimer = null;
     const SEARCH_TIMEOUT_MS = 7000;
 
     function normalizeSearchQuery(query) {
@@ -727,24 +742,46 @@
           rtScore: rottenTomatoes ? rottenTomatoes.Value : '',
           ratingUrl: detail.imdbID ? 'https://www.imdb.com/title/' + detail.imdbID + '/' : item.ratingUrl,
           cover: detail.Poster && detail.Poster !== 'N/A' ? detail.Poster : item.cover,
-          description: detail.Plot && detail.Plot !== 'N/A' ? detail.Plot : item.description
+          description: detail.Plot && detail.Plot !== 'N/A' ? detail.Plot : item.description,
+          detailsFetched: true
         };
       }
       if (item.source === 'AniList' && item.aniListId) {
-        const query = 'query ($id: Int) { Media(id: $id, type: MANGA) { title { english romaji } startDate { year } volumes chapters averageScore coverImage { large medium } siteUrl description genres } }';
-        const data = await fetchAniList(query, { id: item.aniListId });
+        const type = item.format === 'Anime' ? 'ANIME' : 'MANGA';
+        const query = 'query ($id: Int, $type: MediaType) { Media(id: $id, type: $type) { title { english romaji } startDate { year } volumes chapters episodes averageScore coverImage { large medium } siteUrl description genres } }';
+        const data = await fetchAniList(query, { id: item.aniListId, type });
         const manga = data.Media || {};
-        return {
+        const enriched = {
           title: manga.title && (manga.title.english || manga.title.romaji) || item.title,
-          total: manga.volumes || item.total,
-          seriesVolumes: manga.volumes || item.seriesVolumes,
-          chapters: manga.chapters || item.chapters,
+          total: item.format === 'Anime' ? manga.episodes || item.total : manga.volumes || item.total,
+          seriesVolumes: item.format === 'Manga' ? manga.volumes || item.seriesVolumes : item.seriesVolumes,
+          chapters: item.format === 'Manga' ? manga.chapters || item.chapters : item.chapters,
+          anilistScore: manga.averageScore ? (manga.averageScore / 10).toFixed(1) : item.anilistScore,
+          anilistUrl: manga.siteUrl || item.anilistUrl,
           rating: manga.averageScore ? (manga.averageScore / 10).toFixed(1) : item.rating,
           ratingUrl: manga.siteUrl || item.ratingUrl,
           cover: manga.coverImage && (manga.coverImage.large || manga.coverImage.medium) || item.cover,
           year: manga.startDate && manga.startDate.year || item.year,
           description: manga.description ? manga.description.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : ''
         };
+        if (item.malId) {
+          try {
+            const endpoint = item.format === 'Anime' ? 'anime/' : 'manga/';
+            const malData = await fetchSearchJson('https://api.jikan.moe/v4/' + endpoint + encodeURIComponent(item.malId) + '/full');
+            const malItem = malData.data || {};
+            enriched.malScore = malItem.score || item.malScore || '';
+            enriched.malUrl = malItem.url || item.malUrl || '';
+            if (item.format === 'Anime') enriched.total = malItem.episodes || enriched.total;
+            else {
+              enriched.seriesVolumes = malItem.volumes || enriched.seriesVolumes;
+              enriched.chapters = malItem.chapters || enriched.chapters;
+            }
+          } catch {
+            enriched.malScore = item.malScore || '';
+            enriched.malUrl = item.malUrl || '';
+          }
+        }
+        return enriched;
       }
       if (item.source === 'Google Books' && item.volumeId) {
         const detail = await fetchSearchJson('https://www.googleapis.com/books/v1/volumes/' + encodeURIComponent(item.volumeId));
@@ -783,19 +820,35 @@
         return enriched;
       }
       if (item.source === 'Jikan' && item.malId) {
-        const data = await fetchSearchJson('https://api.jikan.moe/v4/manga/' + encodeURIComponent(item.malId) + '/full');
+        const endpoint = item.format === 'Anime' ? 'anime/' : 'manga/';
+        const data = await fetchSearchJson('https://api.jikan.moe/v4/' + endpoint + encodeURIComponent(item.malId) + '/full');
         const manga = data.data || {};
-        return {
-          title: manga.title || item.title,
+        const enriched = {
+          title: manga.title_english || manga.title || item.title,
           publisher: (manga.serializations || []).map((s) => s.name).filter(Boolean).join(', ') || item.publisher,
-          total: manga.volumes || item.total,
-          seriesVolumes: manga.volumes || item.seriesVolumes,
-          chapters: manga.chapters || item.chapters,
+          total: item.format === 'Anime' ? manga.episodes || item.total : manga.volumes || item.total,
+          seriesVolumes: item.format === 'Anime' ? item.seriesVolumes : manga.volumes || item.seriesVolumes,
+          chapters: item.format === 'Anime' ? item.chapters : manga.chapters || item.chapters,
+          malScore: manga.score || item.malScore || '',
+          malUrl: manga.url || item.malUrl || '',
           rating: manga.score || item.rating,
           ratingUrl: manga.url || item.ratingUrl,
           cover: manga.images && manga.images.jpg ? manga.images.jpg.image_url : item.cover,
           description: manga.synopsis || ''
         };
+        if (item.aniListId) {
+          try {
+            const type = item.format === 'Anime' ? 'ANIME' : 'MANGA';
+            const query = 'query ($id: Int, $type: MediaType) { Media(id: $id, type: $type) { averageScore siteUrl } }';
+            const data = await fetchAniList(query, { id: item.aniListId, type });
+            enriched.anilistScore = data.Media.averageScore ? (data.Media.averageScore / 10).toFixed(1) : item.anilistScore || '';
+            enriched.anilistUrl = data.Media.siteUrl || item.anilistUrl || '';
+          } catch {
+            enriched.anilistScore = item.anilistScore || '';
+            enriched.anilistUrl = item.anilistUrl || '';
+          }
+        }
+        return enriched;
       }
       if (item.source === 'iTunes' && item.trackId) {
         const data = await fetchSearchJson('https://itunes.apple.com/lookup?id=' + encodeURIComponent(item.trackId));
@@ -843,6 +896,10 @@
         chapters: Number(item.chapters) || 0,
         seriesVolumes,
         editionVolume: Number(item.editionVolume) || 0,
+        malScore: item.malScore || '',
+        malUrl: item.malUrl || '',
+        anilistScore: item.anilistScore || '',
+        anilistUrl: item.anilistUrl || '',
         imdbId: item.imdbId || '',
         imdbScore: item.imdbScore || '',
         rtScore: item.rtScore || '',
@@ -866,7 +923,7 @@
         let enriched = item;
         let detailWarning = '';
         if (item.trackId || item.volumeId || item.malId || item.aniListId ||
-            (item.imdbId && getOmdbKey()) || (item.source === 'TVMaze' && item.externalId)) {
+            (item.imdbId && getOmdbKey() && !item.detailsFetched) || (item.source === 'TVMaze' && item.externalId)) {
           try {
             enriched = { ...item, ...await fetchItemDetails(item) };
           } catch {
@@ -894,9 +951,13 @@
         div.appendChild(image);
       }
       const details = makeEl('div');
+      const typeLabel = item.format === 'TV Series' ? 'TV Show' : item.format;
       details.append(
         makeEl('div', { className: 'search-item-title', text: item.title || 'Untitled' }),
-        makeEl('div', { style: 'font-size:11px;color:var(--accent);', text: item.format + ' · ' + item.source }),
+        makeEl('div', { className: 'search-result-labels' }, [
+          makeEl('span', { className: 'search-kind', text: typeLabel }),
+          makeEl('span', { className: 'search-source', text: item.source })
+        ]),
         makeEl('div', { style: 'font-size:11px;color:var(--muted);', text: item.publisher || '' })
       );
       if (item.year || item.runtime) {
@@ -911,6 +972,8 @@
         item.seriesVolumes ? item.seriesVolumes + ' series volumes' : '',
         item.editionVolume ? 'Volume ' + item.editionVolume : '',
         item.edition || '',
+        item.malScore ? 'MAL ' + item.malScore + '/10' : '',
+        item.anilistScore ? 'AniList ' + item.anilistScore + '/10' : '',
         item.imdbScore ? 'IMDb ' + item.imdbScore : '',
         item.rtScore ? 'RT ' + item.rtScore : ''
       ].filter(Boolean);
@@ -975,6 +1038,38 @@
     function rankSearchResults(results, intent) {
       const baseTitle = normalizeSearchTitle(intent.baseTitle);
       const titleWords = baseTitle.split(' ').filter(Boolean);
+      const hasNonMusicMatch = results.some((item) =>
+        item.format !== 'Music' &&
+        titleWords.every((word) => normalizeSearchTitle(item.title).includes(word))
+      );
+      const scoreByTitle = new Map();
+      results.forEach((item) => {
+        if (item.format !== 'Manga' && item.format !== 'Anime') return;
+        const key = item.format + ':' + normalizeSearchTitle(item.title);
+        const scores = scoreByTitle.get(key) || {};
+        if (item.malScore) {
+          scores.malScore = item.malScore;
+          scores.malUrl = item.malUrl;
+          scores.malId = item.malId;
+        }
+        if (item.anilistScore) {
+          scores.anilistScore = item.anilistScore;
+          scores.anilistUrl = item.anilistUrl;
+          scores.aniListId = item.aniListId;
+          scores.malId = scores.malId || item.malId;
+        }
+        scoreByTitle.set(key, scores);
+      });
+      results.forEach((item) => {
+        if (item.format !== 'Manga' && item.format !== 'Anime') return;
+        const scores = scoreByTitle.get(item.format + ':' + normalizeSearchTitle(item.title)) || {};
+        item.malScore = item.malScore || scores.malScore || '';
+        item.malUrl = item.malUrl || scores.malUrl || '';
+        item.malId = item.malId || scores.malId || 0;
+        item.anilistScore = item.anilistScore || scores.anilistScore || '';
+        item.anilistUrl = item.anilistUrl || scores.anilistUrl || '';
+        item.aniListId = item.aniListId || scores.aniListId || 0;
+      });
       const mangaSeries = results.find((item) =>
         item.format === 'Manga' &&
         !item.edition &&
@@ -1001,6 +1096,10 @@
           item.chapters = mangaSeries && mangaSeries.chapters || 0;
           item.aniListId = mangaSeries && mangaSeries.aniListId || 0;
           item.malId = mangaSeries && mangaSeries.malId || 0;
+          item.malScore = mangaSeries && mangaSeries.malScore || '';
+          item.malUrl = mangaSeries && mangaSeries.malUrl || '';
+          item.anilistScore = mangaSeries && mangaSeries.anilistScore || '';
+          item.anilistUrl = mangaSeries && mangaSeries.anilistUrl || '';
         }
       });
 
@@ -1017,11 +1116,11 @@
           if (!editionTitle.includes(normalizeSearchTitle(intent.edition).replace(' edition', ''))) return;
           if (intent.volumeNumber && item.editionVolume !== intent.volumeNumber) return;
         }
-        if (item.format === 'Music') return;
+        if (item.format === 'Music' && hasNonMusicMatch) return;
 
         const exact = title === baseTitle;
         item.searchScore = (exact ? 100 : 60) +
-          (item.format === 'Manga' ? 25 : item.format === 'TV Series' ? 20 : item.format === 'Movie' ? 15 : 10) +
+          (item.format === 'Manga' ? 25 : item.format === 'Anime' ? 24 : item.format === 'TV Series' ? 20 : item.format === 'Movie' ? 15 : 10) +
           (intent.edition && item.editionVolume === intent.volumeNumber ? 50 : 0) +
           (item.source === 'AniList' ? 3 : 0) +
           (item.source === 'OMDb' ? 20 : 0);
@@ -1035,7 +1134,7 @@
         ? { Manga: 4 }
         : intent.moviePart
           ? { Movie: 2 }
-          : { Manga: 2, 'TV Series': 1, Book: 1, Movie: 2 };
+          : { Manga: 2, Anime: 1, 'TV Series': 1, Book: 1, Movie: 2, Music: 1 };
       return [...deduplicated.values()]
         .sort((a, b) => b.searchScore - a.searchScore)
         .filter((item) => {
@@ -1053,6 +1152,7 @@
     }
 
     async function runLiveSearch() {
+      clearTimeout(searchDebounceTimer);
       const q = normalizeSearchQuery(searchQuery.value);
       const src = searchSource.value;
       if (!q) {
@@ -1070,47 +1170,61 @@
       let failedCatalogs = 0;
 
       if ((src === 'all' || src === 'anilist') && !intent.moviePart) {
-        const query = 'query ($search: String) { Page(perPage: 5) { media(search: $search, type: MANGA) { id title { english romaji } startDate { year } volumes chapters averageScore coverImage { large medium } siteUrl description genres } } }';
-        tasks.push(
-          fetchAniList(query, { search: intent.baseTitle })
-            .then((data) => (data.Page.media || []).map((manga) => ({
-              title: manga.title && (manga.title.english || manga.title.romaji) || q,
-              format: 'Manga',
-              publisher: 'Manga',
-              total: manga.volumes || 1,
-              seriesVolumes: manga.volumes || 0,
-              chapters: manga.chapters || 0,
-              pages: 0,
-              rating: manga.averageScore ? (manga.averageScore / 10).toFixed(1) : '',
-              ratingUrl: manga.siteUrl || '',
-              cover: manga.coverImage && (manga.coverImage.large || manga.coverImage.medium) || '',
-              year: manga.startDate && manga.startDate.year || '',
-              description: manga.description ? manga.description.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : '',
-              aniListId: manga.id,
-              source: 'AniList'
-            })))
-            .catch(() => { failedCatalogs++; return []; })
-        );
+        ['MANGA', 'ANIME'].forEach((type) => {
+          const format = type === 'ANIME' ? 'Anime' : 'Manga';
+          const query = 'query ($search: String, $type: MediaType) { Page(perPage: 5) { media(search: $search, type: $type) { id idMal title { english romaji } startDate { year } volumes chapters episodes averageScore coverImage { large medium } siteUrl description genres } } }';
+          tasks.push(
+            fetchAniList(query, { search: intent.baseTitle, type })
+              .then((data) => (data.Page.media || []).map((media) => ({
+                title: media.title && (media.title.english || media.title.romaji) || q,
+                format,
+                publisher: format,
+                total: format === 'Anime' ? media.episodes || 1 : media.volumes || 1,
+                seriesVolumes: format === 'Manga' ? media.volumes || 0 : 0,
+                chapters: format === 'Manga' ? media.chapters || 0 : 0,
+                pages: 0,
+                anilistScore: media.averageScore ? (media.averageScore / 10).toFixed(1) : '',
+                anilistUrl: media.siteUrl || '',
+                rating: media.averageScore ? (media.averageScore / 10).toFixed(1) : '',
+                ratingUrl: media.siteUrl || '',
+                cover: media.coverImage && (media.coverImage.large || media.coverImage.medium) || '',
+                year: media.startDate && media.startDate.year || '',
+                description: media.description ? media.description.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : '',
+                aniListId: media.id,
+                malId: media.idMal || 0,
+                source: 'AniList'
+              })))
+              .catch(() => { failedCatalogs++; return []; })
+          );
+        });
       }
       if ((src === 'all' || src === 'jikan') && !intent.moviePart) {
-        tasks.push(
-          fetchSearchJson('https://api.jikan.moe/v4/manga?q=' + encodeURIComponent(intent.baseTitle) + '&limit=3')
-            .then((d) => (d.data || []).map((m) => ({
-              title: m.title,
-              format: 'Manga',
-              publisher: (m.serializations && m.serializations[0] && m.serializations[0].name) || 'Manga',
-              total: m.volumes || 1,
-              seriesVolumes: m.volumes || 0,
-              chapters: m.chapters || 0,
-              pages: 0,
-              rating: m.score || '',
-              ratingUrl: m.url || '',
-              cover: (m.images && m.images.jpg && m.images.jpg.image_url) || '',
-              malId: m.mal_id,
-              source: 'Jikan'
-            })))
-            .catch(() => { failedCatalogs++; return []; })
-        );
+        ['manga', 'anime'].forEach((type) => {
+          const format = type === 'anime' ? 'Anime' : 'Manga';
+          tasks.push(
+            fetchSearchJson('https://api.jikan.moe/v4/' + type + '?q=' + encodeURIComponent(intent.baseTitle) + '&limit=3')
+              .then((d) => (d.data || []).map((media) => ({
+                title: media.title_english || media.title,
+                format,
+                publisher: format === 'Manga'
+                  ? ((media.serializations && media.serializations[0] && media.serializations[0].name) || 'Manga')
+                  : 'MyAnimeList',
+                total: format === 'Anime' ? media.episodes || 1 : media.volumes || 1,
+                seriesVolumes: format === 'Manga' ? media.volumes || 0 : 0,
+                chapters: format === 'Manga' ? media.chapters || 0 : 0,
+                pages: 0,
+                malScore: media.score || '',
+                malUrl: media.url || '',
+                rating: media.score || '',
+                ratingUrl: media.url || '',
+                cover: media.images && media.images.jpg && media.images.jpg.image_url || '',
+                year: media.year || (media.published && media.published.prop && media.published.prop.from && media.published.prop.from.year) || '',
+                malId: media.mal_id,
+                source: 'Jikan'
+              })))
+              .catch(() => { failedCatalogs++; return []; })
+          );
+        });
       }
       if ((src === 'all' || src === 'gbooks') && !intent.moviePart) {
         const bookQuery = intent.editionQuery || q;
@@ -1161,7 +1275,7 @@
       if (src === 'all' || src === 'itunes') {
         const movieQuery = intent.movieQuery || q;
         tasks.push(
-          fetchSearchJson('https://itunes.apple.com/search?term=' + encodeURIComponent(movieQuery) + '&entity=movie&limit=5')
+          fetchSearchJson('https://itunes.apple.com/search?term=' + encodeURIComponent(movieQuery) + '&limit=5')
             .then((d) => (d.results || []).map((it) => ({
               title: it.trackName || it.collectionName || q,
               format: it.kind === 'feature-movie' || it.kind === 'movie' ? 'Movie' : 'Music',
@@ -1204,13 +1318,18 @@
         );
       }
 
-      if ((src === 'all' || src === 'itunes') && intent.moviePart && getOmdbKey()) {
+      if ((src === 'all' || src === 'itunes') && getOmdbKey()) {
         const key = getOmdbKey();
         tasks.push(
           fetchSearchJson('https://www.omdbapi.com/?s=' + encodeURIComponent(intent.movieQuery) + '&type=movie&apikey=' + encodeURIComponent(key))
-            .then((data) => {
+            .then(async (data) => {
               if (data.Response === 'False' && data.Error !== 'Movie not found!') throw new Error(data.Error || 'OMDb search failed.');
-              return (data.Search || []).map((movie) => ({
+              const queryWords = normalizeSearchTitle(intent.baseTitle).split(' ').filter(Boolean);
+              const matching = (data.Search || []).filter((movie) =>
+                queryWords.every((word) => normalizeSearchTitle(movie.Title).includes(word))
+              ).slice(0, 4);
+              return Promise.all(matching.map(async (movie) => {
+                const item = {
                 title: movie.Title,
                 format: 'Movie',
                 publisher: 'IMDb',
@@ -1222,6 +1341,12 @@
                 year: movie.Year || '',
                 imdbId: movie.imdbID,
                 source: 'OMDb'
+                };
+                try {
+                  return { ...item, ...await fetchItemDetails(item) };
+                } catch {
+                  return item;
+                }
               }));
             })
             .catch(() => { failedCatalogs++; return []; })
@@ -1258,7 +1383,9 @@
             ? 'Search failed: none of the selected catalogs could be reached. Please try again.'
             : 'No matches found. Try a shorter title or choose a different catalog.' +
               (failedCatalogs ? ' ' + failedCatalogs + ' catalog' + (failedCatalogs === 1 ? ' was' : 's were') + ' unavailable.' : '');
-        if (intent.moviePart && !getOmdbKey()) $('searchStatus').textContent += ' Set an OMDb key below for IMDb and Rotten Tomatoes scores.';
+        if (visible.some((item) => item.format === 'Movie') && !getOmdbKey()) {
+          $('searchStatus').textContent += ' Save an OMDb key below to fetch IMDb and Rotten Tomatoes scores.';
+        }
         searchBtn.disabled = false;
         searchBtn.textContent = 'Search';
       }
@@ -1266,6 +1393,26 @@
 
     searchQuery.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); runLiveSearch(); }
+    });
+    function scheduleLiveSearch() {
+      clearTimeout(searchDebounceTimer);
+      const query = normalizeSearchQuery(searchQuery.value);
+      if (query.length < 2) {
+        activeSearchId++;
+        $('searchResults').innerHTML = '';
+        $('searchProgress').hidden = true;
+        $('searchStatus').textContent = query ? 'Type at least two characters to search.' : '';
+        searchBtn.disabled = false;
+        searchBtn.textContent = 'Search';
+        return;
+      }
+      activeSearchId++;
+      $('searchStatus').textContent = 'Searching as you type…';
+      searchDebounceTimer = setTimeout(runLiveSearch, 450);
+    }
+    searchQuery.addEventListener('input', scheduleLiveSearch);
+    searchSource.addEventListener('change', () => {
+      if (normalizeSearchQuery(searchQuery.value).length >= 2) scheduleLiveSearch();
     });
 
     $('entryForm').addEventListener('submit', (e) => {
@@ -1367,6 +1514,15 @@
               return '<a class="rating-link" href="' + imdbUrl + '" target="_blank" rel="noopener">IMDb ' + escapeHtml(it.imdbScore || 'Lookup') + ' ↗</a>' +
                 '<a class="rating-link" href="https://www.rottentomatoes.com/search?search=' + query + '" target="_blank" rel="noopener">RT ' + escapeHtml(it.rtScore || 'Lookup') + ' ↗</a>';
             })()
+          : it.format === 'Manga' || it.format === 'Anime'
+          ? (() => {
+              const typePath = it.format === 'Anime' ? 'anime' : 'manga';
+              const query = encodeURIComponent(it.title || '');
+              const malUrl = it.malUrl || 'https://myanimelist.net/' + typePath + '.php?q=' + query;
+              const anilistUrl = it.anilistUrl || 'https://anilist.co/search/' + typePath + '?search=' + query;
+              return '<a class="rating-link" href="' + escapeHtml(malUrl) + '" target="_blank" rel="noopener">MAL ' + escapeHtml(it.malScore || 'Lookup') + (it.malScore ? '/10' : '') + ' ↗</a>' +
+                '<a class="rating-link" href="' + escapeHtml(anilistUrl) + '" target="_blank" rel="noopener">AniList ' + escapeHtml(it.anilistScore || 'Lookup') + (it.anilistScore ? '/10' : '') + ' ↗</a>';
+            })()
           : it.rating
           ? (it.ratingUrl
               ? '<a class="rating-link" href="' + escapeHtml(it.ratingUrl) + '" target="_blank" rel="noopener">★ ' + escapeHtml(it.rating) + '/10 ↗</a>'
@@ -1379,7 +1535,7 @@
             '<div style="min-width:0;flex:1;">' +
               '<div class="media-title" style="font-weight:600;font-size:15px;">' + escapeHtml(it.title) + '</div>' +
               '<div class="badge-row">' +
-                '<span class="badge">' + escapeHtml(it.format) + '</span>' +
+                '<span class="badge">' + escapeHtml(it.format === 'TV Series' ? 'TV Show' : it.format) + '</span>' +
                 (it.publisher ? '<span class="badge pub">' + escapeHtml(it.publisher) + '</span>' : '') +
                 (it.edition && it.edition !== 'Standard' ? '<span class="badge ed">' + escapeHtml(it.edition) + '</span>' : '') +
               '</div>' +
@@ -1432,7 +1588,7 @@
     }
 
     // Syntax-Error-Free CSV Export & Import (Clean Regex Without Stray Backslashes)
-    const CSV_HEADERS = ['id', 'title', 'format', 'edition', 'publisher', 'status', 'volCurrent', 'volTotal', 'singleVolPages', 'rating', 'ratingUrl', 'coverUrl', 'year', 'runtime', 'description', 'chapters', 'seriesVolumes', 'editionVolume', 'imdbId', 'imdbScore', 'rtScore'];
+    const CSV_HEADERS = ['id', 'title', 'format', 'edition', 'publisher', 'status', 'volCurrent', 'volTotal', 'singleVolPages', 'rating', 'ratingUrl', 'coverUrl', 'year', 'runtime', 'description', 'chapters', 'seriesVolumes', 'editionVolume', 'imdbId', 'imdbScore', 'rtScore', 'malScore', 'malUrl', 'anilistScore', 'anilistUrl'];
 
     function escapeCsvCell(val) {
       const str = String(val == null ? '' : val);
@@ -1481,7 +1637,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'media-tracker-v32.7.csv';
+      a.download = 'media-tracker-v32.8.csv';
       a.click();
       URL.revokeObjectURL(url);
     }
