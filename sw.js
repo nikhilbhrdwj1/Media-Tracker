@@ -1,4 +1,4 @@
-const CACHE_NAME = "media-tracker-v32.8-cache";
+const CACHE_NAME = "media-tracker-v32.9-cache";
 const APP_SHELL = [
   "./",
   "./index.html",
