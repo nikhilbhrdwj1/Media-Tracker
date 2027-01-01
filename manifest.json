@@ -1,14 +1,14 @@
 {
-  "name": "Media Tracker v32.6",
+  "name": "Media Tracker v32.7",
   "short_name": "MediaTracker",
-  "version": "32.6",
+  "version": "32.7",
   "description": "Multi-format offline-capable media, manga, book, anime, and series tracker.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
   "categories": ["entertainment", "books", "productivity"],
   "icons": [
     {
