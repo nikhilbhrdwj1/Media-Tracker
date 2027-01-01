@@ -125,10 +125,33 @@
       padding: 8px;
       display: flex;
       gap: 10px;
-      cursor: pointer;
       align-items: center;
     }
     .search-item:hover { border-color: var(--accent); }
+    .search-item > div { min-width: 0; flex: 1; }
+    .search-item-title, .media-title {
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
+    .search-item-title { font-size: 13px; font-weight: 600; }
+    .search-progress {
+      height: 4px;
+      overflow: hidden;
+      margin-top: 8px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+    }
+    .search-progress[hidden] { display: none; }
+    .search-progress-fill {
+      width: 35%;
+      height: 100%;
+      background: var(--accent);
+      animation: search-progress 1.1s ease-in-out infinite;
+    }
+    @keyframes search-progress {
+      from { transform: translateX(-110%); }
+      to { transform: translateX(310%); }
+    }
     .search-item img {
       width: 44px;
       height: 64px;
@@ -136,6 +159,15 @@
       border-radius: 4px;
       background: var(--surface-alt);
       flex-shrink: 0;
+    }
+    .media-description {
+      display: -webkit-box;
+      overflow: hidden;
+      margin: 0 12px 10px;
+      color: var(--muted);
+      font-size: 12px;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
     }
     .library-grid {
       display: grid;
@@ -175,6 +207,7 @@
       border-radius: 999px;
       background: var(--surface-alt);
       color: var(--text);
+      overflow-wrap: anywhere;
     }
     .badge.pub { background: rgba(56, 189, 248, 0.16); color: var(--accent); }
     .badge.ed { background: rgba(52, 211, 153, 0.16); color: var(--success); }
@@ -238,7 +271,10 @@
         <div id="searchQuerySlot"></div>
         <div style="display:flex;gap:8px;" id="searchControlsSlot"></div>
       </div>
-      <div id="searchStatus" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
+      <div id="searchStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
+      <div id="searchProgress" class="search-progress" role="progressbar" aria-label="Searching media catalogs" hidden>
+        <div class="search-progress-fill"></div>
+      </div>
       <div id="searchResults" class="search-results"></div>
     </div>
 
@@ -322,8 +358,8 @@
     });
 
     // Live Search Controls
-    const searchQuery = makeEl('input', { id: 'searchQuery', type: 'text', placeholder: 'Search title, ISBN, manga, series, album...' });
-    $('searchQuerySlot').appendChild(makeField('Multi-Format Live Search (Jikan, Google Books, Open Library, iTunes, TVMaze)', searchQuery));
+    const searchQuery = makeEl('input', { id: 'searchQuery', type: 'text', placeholder: 'What did you watch? e.g. I watched Dune last night' });
+    $('searchQuerySlot').appendChild(makeField('Search a movie, show, book, manga, or anime', searchQuery));
 
     const searchSource = makeSelect('searchSource', [
       ['all', 'Auto All Sources'],
@@ -453,18 +489,179 @@
       }
     }
 
+    let activeSearchId = 0;
+    const SEARCH_TIMEOUT_MS = 7000;
+
+    function normalizeSearchQuery(query) {
+      return query
+        .replace(/^\s*(?:i\s+)?(?:just\s+)?(?:watched|watch|saw|seen|viewed|read|finished)\s+/i, '')
+        .replace(/^\s*(?:the\s+)?(?:movie|film|show|series)\s+(?:called\s+)?/i, '')
+        .replace(/\s+(?:last night|yesterday|today|recently|on \w+day)\s*$/i, '')
+        .trim();
+    }
+
+    async function fetchSearchJson(url) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error('Catalog request failed (' + response.status + ')');
+        return await response.json();
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    async function fetchItemDetails(item) {
+      if (item.source === 'Google Books' && item.volumeId) {
+        const detail = await fetchSearchJson('https://www.googleapis.com/books/v1/volumes/' + encodeURIComponent(item.volumeId));
+        const volume = detail.volumeInfo || {};
+        const image = volume.imageLinks && (volume.imageLinks.thumbnail || volume.imageLinks.smallThumbnail);
+        return {
+          title: volume.title || item.title,
+          publisher: volume.publisher || item.publisher,
+          year: volume.publishedDate ? volume.publishedDate.slice(0, 4) : item.year,
+          pages: volume.pageCount || item.pages,
+          rating: volume.averageRating ? (volume.averageRating * 2).toFixed(1) : item.rating,
+          ratingUrl: volume.infoLink || item.ratingUrl,
+          cover: image ? image.replace(/^http:/, 'https:') : item.cover,
+          description: volume.description || ''
+        };
+      }
+      if (item.source === 'Jikan' && item.malId) {
+        const data = await fetchSearchJson('https://api.jikan.moe/v4/manga/' + encodeURIComponent(item.malId) + '/full');
+        const manga = data.data || {};
+        return {
+          title: manga.title || item.title,
+          publisher: (manga.serializations || []).map((s) => s.name).filter(Boolean).join(', ') || item.publisher,
+          total: manga.volumes || item.total,
+          rating: manga.score || item.rating,
+          ratingUrl: manga.url || item.ratingUrl,
+          cover: manga.images && manga.images.jpg ? manga.images.jpg.image_url : item.cover,
+          description: manga.synopsis || ''
+        };
+      }
+      if (item.source === 'iTunes' && item.trackId) {
+        const data = await fetchSearchJson('https://itunes.apple.com/lookup?id=' + encodeURIComponent(item.trackId));
+        const detail = (data.results || [])[0];
+        if (!detail) throw new Error('No additional movie details were found.');
+        return {
+          title: detail.trackName || detail.collectionName || item.title,
+          publisher: detail.artistName || item.publisher,
+          year: detail.releaseDate ? detail.releaseDate.slice(0, 4) : item.year,
+          runtime: detail.trackTimeMillis ? Math.round(detail.trackTimeMillis / 60000) : item.runtime,
+          ratingUrl: detail.trackViewUrl || detail.collectionViewUrl || item.ratingUrl,
+          cover: (detail.artworkUrl100 || '').replace(/\d+x\d+bb/, '600x900bb') || item.cover
+        };
+      }
+      if (item.source === 'TVMaze' && item.externalId) {
+        const show = await fetchSearchJson('https://api.tvmaze.com/shows/' + encodeURIComponent(item.externalId) + '?embed=episodes');
+        return {
+          title: show.name || item.title,
+          publisher: (show.network && show.network.name) || (show.webChannel && show.webChannel.name) || item.publisher,
+          year: show.premiered ? show.premiered.slice(0, 4) : item.year,
+          runtime: show.runtime || show.averageRuntime || item.runtime,
+          total: show._embedded && show._embedded.episodes ? show._embedded.episodes.length : item.total,
+          rating: show.rating && show.rating.average ? show.rating.average : item.rating,
+          ratingUrl: show.url || item.ratingUrl,
+          cover: (show.image && (show.image.original || show.image.medium)) || item.cover,
+          description: show.summary ? show.summary.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : ''
+        };
+      }
+      return item;
+    }
+
+    function addSearchResult(item) {
+      const entry = {
+        id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+        title: item.title,
+        format: item.format,
+        edition: 'Standard',
+        publisher: item.publisher || '',
+        status: 'Completed',
+        volCurrent: Math.max(1, Number(item.total) || 1),
+        volTotal: Math.max(1, Number(item.total) || 1),
+        singleVolPages: Number(item.pages) || 0,
+        rating: item.rating === '' || item.rating == null ? '' : String(item.rating),
+        ratingUrl: item.ratingUrl || '',
+        coverUrl: item.cover || '',
+        year: item.year || '',
+        runtime: item.runtime || 0,
+        description: item.description || ''
+      };
+      items.unshift(entry);
+      saveItems();
+      return entry;
+    }
+
+    async function selectSearchResult(item, button) {
+      button.disabled = true;
+      button.textContent = 'Adding…';
+      try {
+        let enriched = item;
+        let detailWarning = '';
+        if (item.trackId || (item.source === 'TVMaze' && item.externalId)) {
+          try {
+            enriched = { ...item, ...await fetchItemDetails(item) };
+          } catch {
+            detailWarning = ' Extra details could not be fetched; added the catalog result instead.';
+          }
+        }
+        addSearchResult(enriched);
+        $('searchStatus').textContent = 'Added “' + enriched.title + '” to your completed library.' + detailWarning;
+        button.textContent = 'Added';
+        button.disabled = true;
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = 'Add to library';
+        $('searchStatus').textContent = 'Could not add this title: ' + error.message;
+      }
+    }
+
+    function renderSearchResult(item) {
+      const div = makeEl('div', { className: 'search-item' });
+      if (item.cover) {
+        const image = makeEl('img', { src: item.cover, alt: '', loading: 'lazy' });
+        image.addEventListener('error', () => image.remove());
+        div.appendChild(image);
+      }
+      const details = makeEl('div');
+      details.append(
+        makeEl('div', { className: 'search-item-title', text: item.title || 'Untitled' }),
+        makeEl('div', { style: 'font-size:11px;color:var(--accent);', text: item.format + ' · ' + item.source }),
+        makeEl('div', { style: 'font-size:11px;color:var(--muted);', text: item.publisher || '' })
+      );
+      if (item.year || item.runtime) {
+        details.appendChild(makeEl('div', {
+          style: 'font-size:11px;color:var(--muted);',
+          text: [item.year, item.runtime ? item.runtime + ' min' : ''].filter(Boolean).join(' · ')
+        }));
+      }
+      const addButton = makeBtn('Add to library', 'btn-secondary', null);
+      addButton.addEventListener('click', () => selectSearchResult(item, addButton));
+      div.append(details, addButton);
+      $('searchResults').appendChild(div);
+    }
+
     async function runLiveSearch() {
-      const q = searchQuery.value.trim();
+      const q = normalizeSearchQuery(searchQuery.value);
       const src = searchSource.value;
-      if (!q) return;
-      $('searchStatus').textContent = 'Searching live catalogs...';
+      if (!q) {
+        $('searchStatus').textContent = 'Enter a title to search.';
+        return;
+      }
+      const searchId = ++activeSearchId;
+      searchBtn.disabled = true;
+      searchBtn.textContent = 'Searching…';
+      $('searchProgress').hidden = false;
+      $('searchStatus').textContent = 'Searching catalogs… results will appear as they arrive.';
       $('searchResults').innerHTML = '';
       const tasks = [];
+      let failedCatalogs = 0;
 
       if (src === 'all' || src === 'jikan') {
         tasks.push(
-          fetch('https://api.jikan.moe/v4/manga?q=' + encodeURIComponent(q) + '&limit=3')
-            .then((r) => r.json())
+          fetchSearchJson('https://api.jikan.moe/v4/manga?q=' + encodeURIComponent(q) + '&limit=3')
             .then((d) => (d.data || []).map((m) => ({
               title: m.title,
               format: 'Manga',
@@ -474,15 +671,15 @@
               rating: m.score || '',
               ratingUrl: m.url || '',
               cover: (m.images && m.images.jpg && m.images.jpg.image_url) || '',
+              malId: m.mal_id,
               source: 'Jikan'
             })))
-            .catch(() => [])
+            .catch(() => { failedCatalogs++; return []; })
         );
       }
       if (src === 'all' || src === 'gbooks') {
         tasks.push(
-          fetch('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(q) + '&maxResults=3')
-            .then((r) => r.json())
+          fetchSearchJson('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(q) + '&maxResults=3')
             .then((d) => (d.items || []).map((b) => {
               const v = b.volumeInfo || {};
               const img = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || '';
@@ -495,16 +692,16 @@
                 rating: v.averageRating ? (v.averageRating * 2).toFixed(1) : '',
                 ratingUrl: v.infoLink || '',
                 cover: img.replace(/^http:/, 'https:'),
+                volumeId: b.id,
                 source: 'Google Books'
               };
             }))
-            .catch(() => [])
+            .catch(() => { failedCatalogs++; return []; })
         );
       }
       if (src === 'all' || src === 'openlib') {
         tasks.push(
-          fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&limit=3')
-            .then((r) => r.json())
+          fetchSearchJson('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&limit=3')
             .then((d) => (d.docs || []).map((o) => ({
               title: o.title,
               format: 'Book',
@@ -514,33 +711,36 @@
               rating: o.ratings_average ? (o.ratings_average * 2).toFixed(1) : '',
               ratingUrl: o.key ? 'https://openlibrary.org' + o.key : '',
               cover: o.cover_i ? 'https://covers.openlibrary.org/b/id/' + o.cover_i + '-M.jpg' : '',
+              rating: '',
+              year: o.first_publish_year || '',
               source: 'Open Library'
             })))
-            .catch(() => [])
+            .catch(() => { failedCatalogs++; return []; })
         );
       }
       if (src === 'all' || src === 'itunes') {
         tasks.push(
-          fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&limit=3')
-            .then((r) => r.json())
+          fetchSearchJson('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&limit=5')
             .then((d) => (d.results || []).map((it) => ({
-              title: it.collectionName || it.trackName || q,
-              format: it.kind === 'feature-movie' ? 'Movie' : 'Music',
+              title: it.trackName || it.collectionName || q,
+              format: it.kind === 'feature-movie' || it.kind === 'movie' ? 'Movie' : 'Music',
               publisher: it.artistName || 'iTunes',
               total: it.trackCount || 1,
               pages: 0,
               rating: '',
               ratingUrl: it.collectionViewUrl || it.trackViewUrl || '',
               cover: (it.artworkUrl100 || '').replace('100x100', '300x300'),
+              year: it.releaseDate ? it.releaseDate.slice(0, 4) : '',
+              runtime: it.trackTimeMillis ? Math.round(it.trackTimeMillis / 60000) : 0,
+              trackId: it.trackId,
               source: 'iTunes'
             })))
-            .catch(() => [])
+            .catch(() => { failedCatalogs++; return []; })
         );
       }
       if (src === 'all' || src === 'tvmaze') {
         tasks.push(
-          fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(q))
-            .then((r) => r.json())
+          fetchSearchJson('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(q))
             .then((d) => (d || []).slice(0, 3).map((s) => {
               const show = s.show || {};
               return {
@@ -552,38 +752,38 @@
                 rating: show.rating && show.rating.average ? show.rating.average : '',
                 ratingUrl: show.url || '',
                 cover: show.image && show.image.medium ? show.image.medium : '',
+                year: show.premiered ? show.premiered.slice(0, 4) : '',
+                runtime: show.runtime || show.averageRuntime || 0,
+                externalId: show.id,
                 source: 'TVMaze'
               };
             }))
-            .catch(() => [])
+            .catch(() => { failedCatalogs++; return []; })
         );
       }
 
-      const groups = await Promise.all(tasks);
-      const results = groups.flat();
-      $('searchStatus').textContent = results.length + ' results found. Click a result to auto-fill and switch format.';
-
-      results.forEach((item) => {
-        const div = makeEl('div', { className: 'search-item' });
-        div.innerHTML =
-          '<img src="' + escapeHtml(item.cover || '') + '" alt="" />' +
-          '<div style="min-width:0;">' +
-            '<div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(item.title) + '</div>' +
-            '<div style="font-size:11px;color:var(--accent);">' + escapeHtml(item.format) + ' · ' + escapeHtml(item.source) + '</div>' +
-            '<div style="font-size:11px;color:var(--muted);">' + escapeHtml(item.publisher) + '</div>' +
-          '</div>';
-        div.addEventListener('click', () => {
-          titleInput.value = item.title;
-          formatSelect.value = item.format;
-          publisherInput.value = item.publisher;
-          volTotalInput.value = item.total || 1;
-          if (item.pages) singleVolPagesInput.value = item.pages;
-          if (item.rating) ratingInput.value = item.rating;
-          if (item.ratingUrl) ratingUrlInput.value = item.ratingUrl;
-          if (item.cover) coverUrlInput.value = item.cover;
-        });
-        $('searchResults').appendChild(div);
-      });
+      let completed = 0;
+      let resultCount = 0;
+      await Promise.all(tasks.map(async (task) => {
+        const found = await task;
+        if (searchId !== activeSearchId) return;
+        found.forEach(renderSearchResult);
+        resultCount += found.length;
+        completed++;
+        $('searchStatus').textContent = 'Searching catalogs… ' + completed + ' of ' + tasks.length + ' complete; ' + resultCount + ' results so far.';
+      }));
+      if (searchId === activeSearchId) {
+        $('searchProgress').hidden = true;
+        $('searchStatus').textContent = resultCount
+          ? resultCount + ' results found. Choose the correct match to fetch its details and add it to your library.' +
+            (failedCatalogs ? ' ' + failedCatalogs + ' catalog' + (failedCatalogs === 1 ? '' : 's') + ' could not be reached.' : '')
+          : failedCatalogs === tasks.length
+            ? 'Search failed: none of the selected catalogs could be reached. Please try again.'
+            : 'No matches found. Try a shorter title or choose a different catalog.' +
+              (failedCatalogs ? ' ' + failedCatalogs + ' catalog' + (failedCatalogs === 1 ? ' was' : 's were') + ' unavailable.' : '');
+        searchBtn.disabled = false;
+        searchBtn.textContent = 'Search';
+      }
     }
 
     searchQuery.addEventListener('keydown', (e) => {
@@ -597,7 +797,9 @@
         ? (customEditionInput.value.trim() || 'Custom')
         : editionSelect.value;
 
+      const idx = items.findIndex((x) => x.id === id);
       const entry = {
+        ...(idx >= 0 ? items[idx] : {}),
         id,
         title: titleInput.value.trim(),
         format: formatSelect.value,
@@ -612,7 +814,6 @@
         coverUrl: coverUrlInput.value.trim()
       };
 
-      const idx = items.findIndex((x) => x.id === id);
       if (idx >= 0) items[idx] = entry;
       else items.unshift(entry);
 
@@ -668,7 +869,7 @@
       const filtered = items.filter((it) => {
         const matchFmt = fmt === 'ALL' || it.format === fmt;
         const matchQ = !q ||
-          it.title.toLowerCase().includes(q) ||
+          String(it.title || '').toLowerCase().includes(q) ||
           (it.publisher || '').toLowerCase().includes(q) ||
           (it.edition || '').toLowerCase().includes(q);
         return matchFmt && matchQ;
@@ -687,26 +888,29 @@
 
         card.innerHTML =
           '<div class="media-card-top">' +
-            '<img class="media-cover" src="' + escapeHtml(it.coverUrl || '') + '" alt="" />' +
+            '<img class="media-cover" src="' + escapeHtml(it.coverUrl || '') + '" alt="' + escapeHtml(it.title) + '" onerror="this.hidden=true" />' +
             '<div style="min-width:0;flex:1;">' +
-              '<div style="font-weight:600;font-size:15px;">' + escapeHtml(it.title) + '</div>' +
+              '<div class="media-title" style="font-weight:600;font-size:15px;">' + escapeHtml(it.title) + '</div>' +
               '<div class="badge-row">' +
                 '<span class="badge">' + escapeHtml(it.format) + '</span>' +
                 (it.publisher ? '<span class="badge pub">' + escapeHtml(it.publisher) + '</span>' : '') +
                 (it.edition && it.edition !== 'Standard' ? '<span class="badge ed">' + escapeHtml(it.edition) + '</span>' : '') +
               '</div>' +
               '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' +
-                escapeHtml(it.status) + (it.singleVolPages ? ' · ' + it.singleVolPages + ' pp/vol' : '') +
+                escapeHtml(it.status) + (it.year ? ' · ' + escapeHtml(it.year) : '') +
+                (it.runtime ? ' · ' + escapeHtml(it.runtime) + ' min' : '') +
+                (it.singleVolPages ? ' · ' + it.singleVolPages + ' pp/vol' : '') +
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="progress-wrap">' +
+          (!['Movie', 'Music'].includes(it.format) ? '<div class="progress-wrap">' +
             '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">' +
-              '<span>Vol ' + it.volCurrent + ' / ' + it.volTotal + '</span>' +
+              '<span>' + (it.format === 'Anime' || it.format === 'TV Series' ? 'Episode ' : 'Vol ') + it.volCurrent + ' / ' + it.volTotal + '</span>' +
               '<span>' + pct + '%</span>' +
             '</div>' +
             '<div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
-          '</div>' +
+          '</div>' : '') +
+          (it.description ? '<div class="media-description">' + escapeHtml(it.description) + '</div>' : '') +
           '<div class="card-actions">' +
             ratingHtml +
             '<div style="display:flex;gap:6px;" class="card-btn-slot"></div>' +
@@ -737,7 +941,7 @@
     }
 
     // Syntax-Error-Free CSV Export & Import (Clean Regex Without Stray Backslashes)
-    const CSV_HEADERS = ['id', 'title', 'format', 'edition', 'publisher', 'status', 'volCurrent', 'volTotal', 'singleVolPages', 'rating', 'ratingUrl', 'coverUrl'];
+    const CSV_HEADERS = ['id', 'title', 'format', 'edition', 'publisher', 'status', 'volCurrent', 'volTotal', 'singleVolPages', 'rating', 'ratingUrl', 'coverUrl', 'year', 'runtime', 'description'];
 
     function escapeCsvCell(val) {
       const str = String(val == null ? '' : val);
@@ -806,6 +1010,7 @@
           obj.volCurrent = Number(obj.volCurrent) || 0;
           obj.volTotal = Math.max(1, Number(obj.volTotal) || 1);
           obj.singleVolPages = Number(obj.singleVolPages) || 0;
+          obj.runtime = Number(obj.runtime) || 0;
           return obj;
         });
         items = [...imported, ...items];
