@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0b1020" />
-  <title>Media Tracker v32.8</title>
+  <title>Media Tracker v33.0</title>
   <link rel="manifest" href="manifest.json" />
   <style>
     :root {
@@ -349,7 +349,7 @@
   <header>
     <div>
       <strong style="font-size:18px;">Media Tracker</strong>
-      <span class="badge pub" style="margin-left:6px;">v32.8</span>
+      <span class="badge pub" style="margin-left:6px;">v33.0</span>
     </div>
     <nav class="nav-tabs" id="navTabs"></nav>
   </header>
@@ -485,6 +485,7 @@
       ['jikan', 'Jikan (Anime/Manga)'],
       ['gbooks', 'Google Books'],
       ['openlib', 'Open Library'],
+      ['bookswagon', 'BooksWagon Directory'],
       ['itunes', 'iTunes Media'],
       ['tvmaze', 'TVMaze Series']
     ], 'max-width:170px;');
@@ -974,6 +975,15 @@
           text: [item.year, item.runtime ? item.runtime + ' min' : ''].filter(Boolean).join(' · ')
         }));
       }
+      if (item.booksWagonUrl) {
+        details.appendChild(makeEl('a', {
+          className: 'rating-link',
+          href: item.booksWagonUrl,
+          target: '_blank',
+          rel: 'noopener',
+          text: 'BooksWagon listing ↗'
+        }));
+      }
       const metadata = [
         item.pages ? item.pages + ' pages' : '',
         item.chapters ? item.chapters + ' chapters' : '',
@@ -1090,6 +1100,10 @@
 
     function normalizeSearchTitle(title) {
       return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+    }
+
+    function booksWagonSearchUrl(query) {
+      return 'https://www.bookswagon.com/search-books?search=' + encodeURIComponent(query);
     }
 
     function getTitleVolume(title) {
@@ -1298,7 +1312,7 @@
           );
         });
       }
-      if ((src === 'all' || src === 'gbooks') && !intent.moviePart) {
+      if ((src === 'all' || src === 'gbooks' || src === 'bookswagon') && !intent.moviePart) {
         const bookQuery = intent.editionQuery || intent.volumeQuery || q;
         tasks.push(
           fetchSearchJson('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(bookQuery) + '&maxResults=5')
@@ -1318,6 +1332,7 @@
                 editionVolume: getTitleVolume(v.title),
                 edition: intent.edition || '',
                 searchSeriesTitle: intent.edition ? intent.baseTitle : '',
+                booksWagonUrl: booksWagonSearchUrl(bookQuery),
                 year: v.publishedDate ? v.publishedDate.slice(0, 4) : '',
                 source: 'Google Books'
               };
@@ -1325,7 +1340,7 @@
             .catch(() => { failedCatalogs++; return []; })
         );
       }
-      if ((src === 'all' || src === 'openlib') && !intent.moviePart) {
+      if ((src === 'all' || src === 'openlib' || src === 'bookswagon') && !intent.moviePart) {
         tasks.push(
           fetchSearchJson('https://openlibrary.org/search.json?q=' + encodeURIComponent(intent.editionQuery || intent.volumeQuery || q) + '&limit=5')
             .then((d) => (d.docs || []).map((o) => ({
@@ -1338,6 +1353,7 @@
               rating: o.ratings_average ? (o.ratings_average * 2).toFixed(1) : '',
               ratingUrl: o.key ? 'https://openlibrary.org' + o.key : '',
               cover: o.cover_i ? 'https://covers.openlibrary.org/b/id/' + o.cover_i + '-M.jpg' : '',
+              booksWagonUrl: booksWagonSearchUrl(intent.editionQuery || intent.volumeQuery || q),
               rating: '',
               year: o.first_publish_year || '',
               source: 'Open Library'
@@ -1710,7 +1726,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'media-tracker-v32.8.csv';
+      a.download = 'media-tracker-v33.0.csv';
       a.click();
       URL.revokeObjectURL(url);
     }

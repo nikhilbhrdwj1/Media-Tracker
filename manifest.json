@@ -1,7 +1,7 @@
 {
-  "name": "Media Tracker v32.9",
+  "name": "Media Tracker v33.0",
   "short_name": "MediaTracker",
-  "version": "32.9",
+  "version": "33.0",
   "description": "Multi-format offline-capable media, manga, book, anime, and series tracker.",
   "start_url": "./index.html",
   "scope": "./",
