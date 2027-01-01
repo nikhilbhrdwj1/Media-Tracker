@@ -86,9 +86,9 @@ async function triggerSearch() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ query: anilistQuery, variables: { search: cleanQuery, type } })
-        }).then(r => r.json()),
-        fetch(`https://api.jikan.moe/v4/${type.toLowerCase()}?q=${encodeURIComponent(cleanQuery)}&limit=5`).then(r => r.json()),
-        fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(rawQuery)}&maxResults=5`).then(r => r.json())
+        }).then(r => r.ok ? r.json() : Promise.reject(r.status)),
+        fetch(`https://api.jikan.moe/v4/${type.toLowerCase()}?q=${encodeURIComponent(cleanQuery)}&limit=5`).then(r => r.ok ? r.json() : Promise.reject(r.status)),
+        fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(rawQuery)}&langRestrict=en&maxResults=5`).then(r => r.ok ? r.json() : Promise.reject(r.status))
       ]);
 
       if (alRes.status === 'fulfilled' && alRes.value?.data?.Page?.media) {
@@ -139,8 +139,8 @@ async function triggerSearch() {
       }
     } else if (fmt === 'Book' || fmt === 'Audiobook') {
       const [gbRes, olRes] = await Promise.allSettled([
-        fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(rawQuery)}&maxResults=8`).then(r => r.json()),
-        fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(cleanQuery)}&limit=5`).then(r => r.json())
+        fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(rawQuery)}&langRestrict=en&maxResults=8`).then(r => r.ok ? r.json() : Promise.reject(r.status)),
+        fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(cleanQuery)}&limit=8`).then(r => r.ok ? r.json() : Promise.reject(r.status))
       ]);
 
       if (gbRes.status === 'fulfilled' && gbRes.value?.items) {
@@ -161,7 +161,7 @@ async function triggerSearch() {
       }
 
       if (olRes.status === 'fulfilled' && olRes.value?.docs) {
-        olRes.value.docs.forEach(doc => {
+        olRes.value.docs.filter(doc => !doc.language || !doc.language.length || doc.language.some(l => /^(eng|en)$/i.test(String(l)))).slice(0, 5).forEach(doc => {
           const isbn = doc.isbn ? doc.isbn[0] : '';
           results.push({
             source: 'Open Library',
@@ -176,9 +176,12 @@ async function triggerSearch() {
         });
       }
     } else {
+      const omdbKey = (localStorage.getItem('omdb_key') || '').trim();
       const [omdbRes, tvmRes] = await Promise.allSettled([
-        fetch(`https://www.omdbapi.com/?s=${encodeURIComponent(cleanQuery)}&apikey=trilogy`).then(r => r.json()),
-        fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(cleanQuery)}`).then(r => r.json())
+        omdbKey
+          ? fetch(`https://www.omdbapi.com/?s=${encodeURIComponent(cleanQuery)}&apikey=${encodeURIComponent(omdbKey)}`).then(r => r.ok ? r.json() : Promise.reject(r.status))
+          : Promise.resolve({ Search: [] }),
+        fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(cleanQuery)}`).then(r => r.ok ? r.json() : Promise.reject(r.status))
       ]);
 
       if (omdbRes.status === 'fulfilled' && omdbRes.value?.Search) {
@@ -265,7 +268,7 @@ async function selectSearchResult(item) {
 
   if (item.imdbId) {
     try {
-      const detail = await fetch(`https://www.omdbapi.com/?i=${item.imdbId}&apikey=trilogy`).then(r => r.json());
+      const detail = await fetch(`https://www.omdbapi.com/?i=${item.imdbId}&apikey=${encodeURIComponent(localStorage.getItem('omdb_key') || '')}`).then(r => r.ok ? r.json() : Promise.reject(r.status));
       if (detail.imdbRating && detail.imdbRating !== 'N/A') document.getElementById('imdbScore').value = detail.imdbRating;
       const rt = (detail.Ratings || []).find(r => r.Source === 'Rotten Tomatoes');
       if (rt) document.getElementById('rtScore').value = rt.Value;
@@ -277,7 +280,7 @@ async function selectSearchResult(item) {
   if ((fmt === 'Manga' || fmt === 'Anime') && (!item.malScore || !item.anilistScore)) {
     const cleanTitle = stripEditionTerms(item.title);
     try {
-      const jRes = await fetch(`https://api.jikan.moe/v4/${fmt.toLowerCase()}?q=${encodeURIComponent(cleanTitle)}&limit=1`).then(r => r.json());
+      const jRes = await fetch(`https://api.jikan.moe/v4/${fmt.toLowerCase()}?q=${encodeURIComponent(cleanTitle)}&limit=1`).then(r => r.ok ? r.json() : Promise.reject(r.status));
       if (jRes.data?.[0]) {
         const m = jRes.data[0];
         if (!document.getElementById('malScore').value && m.score) document.getElementById('malScore').value = m.score;
@@ -336,19 +339,17 @@ async function fetchEditionDetails() {
   const query = `${title} ${edKeyword} Vol ${vol} ${publisher}`.trim();
 
   try {
-    const gb = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=3`).then(r => r.json());
+    const gb = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=3`).then(r => r.ok ? r.json() : Promise.reject(r.status));
     const match = gb.items?.[0]?.volumeInfo;
     if (match) {
       if (match.pageCount) document.getElementById('pages').value = match.pageCount;
       const isbnObj = (match.industryIdentifiers || []).find(i => i.type === 'ISBN_13') || (match.industryIdentifiers || [])[0];
       if (isbnObj) {
         document.getElementById('isbn').value = isbnObj.identifier;
-        const olCover = `https://covers.openlibrary.org/b/isbn/${isbnObj.identifier}-L.jpg?default=false`;
-        const checkImg = await fetch(olCover);
-        if (checkImg.ok) {
-          document.getElementById('posterUrl').value = olCover;
-        } else if (match.imageLinks?.thumbnail) {
+        if (match.imageLinks?.thumbnail) {
           document.getElementById('posterUrl').value = match.imageLinks.thumbnail.replace('http:', 'https:');
+        } else {
+          document.getElementById('posterUrl').value = `https://covers.openlibrary.org/b/isbn/${isbnObj.identifier}-L.jpg`;
         }
       }
     }
@@ -359,7 +360,7 @@ async function lookupISBN() {
   const isbn = document.getElementById('isbn').value.replace(/[^0-9X]/gi, '');
   if (!isbn) return;
   try {
-    const gb = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`).then(r => r.json());
+    const gb = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`).then(r => r.ok ? r.json() : Promise.reject(r.status));
     const info = gb.items?.[0]?.volumeInfo;
     if (info) {
       if (info.pageCount) document.getElementById('pages').value = info.pageCount;
@@ -369,12 +370,10 @@ async function lookupISBN() {
         if (matched) pubSel.value = matched.value;
       }
     }
-    const olCover = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
-    const res = await fetch(olCover);
-    if (res.ok) {
-      document.getElementById('posterUrl').value = olCover;
-    } else if (info?.imageLinks?.thumbnail) {
+    if (info?.imageLinks?.thumbnail) {
       document.getElementById('posterUrl').value = info.imageLinks.thumbnail.replace('http:', 'https:');
+    } else {
+      document.getElementById('posterUrl').value = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`;
     }
   } catch (e) {}
 }

@@ -1,11 +1,11 @@
-const CACHE_NAME = 'media-tracker-v31-1-cache';
+const CACHE_NAME = 'media-tracker-v31-2-cache';
 const ASSETS = [
   './',
   './index.html',
   './app.js',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.jpg'
 ];
 
 self.addEventListener('install', (event) => {

@@ -295,6 +295,10 @@
           <input type="text" id="posterUrl" placeholder="Auto-filled from search or ISBN" />
         </div>
 
+                <div class="full-width">
+          <label>OMDb API Key (Optional — for Movie/TV IMDb & RT ratings)</label>
+          <input type="password" id="omdbKeyInput" placeholder="Paste OMDb key (saved locally)" onchange="localStorage.setItem('omdb_key', this.value.trim())" />
+        </div>
         <div class="full-width">
           <label>Notes</label>
           <input type="text" id="notes" placeholder="Optional thoughts or edition notes..." />
@@ -346,6 +350,7 @@
     </div>
   </div>
 
+  <script>document.getElementById("omdbKeyInput").value = localStorage.getItem("omdb_key") || "";</script>
   <script src="./app.js"></script>
 </body>
 </html>
