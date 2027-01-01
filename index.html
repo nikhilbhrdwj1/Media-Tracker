@@ -2,355 +2,209 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Media Tracker v31</title>
-  <link rel="manifest" href="./manifest.json" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="Media Tracker v32 - Offline-first personal media log" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Media Tracker v32</title>
   <style>
     :root {
       --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #334155;
-      --text: #f8fafc;
+      --surface: #1e29b;
+      --border: #334155;
+      --text: #f8afac;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-hover: #0284c7;
-      --success: #22c55e;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --border: #334155;
+      --ok: #34d399;
+      --danger: #f87171;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 900px; margin: 0 auto; line-height: 1.4; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
-    h1 { font-size: 1.35rem; font-weight: 700; color: var(--accent); }
-
-    .nav-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
-    .nav-btn {
-      flex: 1; padding: 10px 14px; border: 1px solid var(--border); background: var(--surface);
-      color: var(--text); border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s;
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
     }
-    .nav-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
-
-    .section { display: none; }
-    .section.active { display: block; }
-
-    .card-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-    .full-width { grid-column: 1 / -1; }
-    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
-    input, select, textarea {
-      width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); font-size: 0.9rem;
+    .wrap { max-width: 780px; margin: 0 auto; padding: 20px 16px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 12px; margin-bottom: 18px;
+      border-bottom: 1px solid var(--border); padding-bottom: 12px;
     }
-    input:focus, select:focus { outline: none; border-color: var(--accent); }
-
-    .compact-row { display: flex; gap: 6px; align-items: center; }
-    .compact-row input { width: 68px; text-align: center; padding: 8px 4px; }
-    .compact-row span { color: var(--muted); font-size: 0.85rem; }
-
-    .search-wrapper { position: relative; }
-    .autocomplete-list {
-      position: absolute; top: 100%; left: 0; right: 0; background: #1e293b; border: 1px solid var(--accent);
-      border-radius: 8px; max-height: 320px; overflow-y: auto; z-index: 50; margin-top: 4px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.6); display: none;
+    h1 { font-size: 1.2rem; margin: 0; font-weight: 600; }
+    .badge {
+      font-size: 0.75rem; padding: 3px 9px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--accent);
     }
-    .autocomplete-item {
-      display: flex; gap: 10px; padding: 10px; border-bottom: 1px solid var(--border);
-      cursor: pointer; align-items: center;
+    form {
+      display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px;
+      background: var(--surface); padding: 12px; border-radius: 10px;
+      border: 1px solid var(--border); margin-bottom: 14px;
     }
-    .autocomplete-item:hover { background: var(--surface-2); }
-    .autocomplete-item img { width: 38px; height: 54px; object-fit: cover; border-radius: 4px; background: #0f172a; }
-    .ac-meta { font-size: 0.78rem; color: var(--muted); }
-    .ac-badge {
-      display: inline-block; font-size: 0.68rem; padding: 1px 6px; border-radius: 4px;
-      background: var(--surface-2); color: var(--accent); margin-right: 4px;
+    @media (max-width: 620px) { form { grid-template-columns: 1fr; } }
+    input, select, button {
+      font: inherit; font-size: 0.9rem; border-radius: 8px;
+      border: 1px solid var(--border); padding: 8px 10px;
+      background: var(--bg); color: var(--text);
     }
-
-    .btn {
-      padding: 10px 16px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer;
-      background: var(--accent); color: #0f172a; font-size: 0.9rem;
+    button.primary {
+      background: var(--accent); color: #0f172a; border-color: var(--accent);
+      font-weight: 600; cursor: pointer;
     }
-    .btn:hover { background: var(--accent-hover); color: #fff; }
-    .btn-secondary { background: var(--surface-2); color: var(--text); }
-    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .action-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-
-    .media-list { display: flex; flex-direction: column; gap: 12px; }
-    .media-card {
-      display: flex; gap: 14px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px; align-items: flex-start;
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
+      align-items: center; margin-bottom: 12px;
     }
-    .media-poster {
-      width: 82px; min-width: 82px; height: 120px; border-radius: 8px; object-fit: cover;
-      background: var(--bg); border: 1px solid var(--border);
+    .stats { font-size: 0.85rem; color: var(--muted); }
+    .list { display: grid; gap: 8px; }
+    .card {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
     }
-    .media-body { flex: 1; min-width: 0; }
-    .media-title {
-      font-size: 1.02rem; font-weight: 700; color: var(--text);
-      white-space: normal; word-break: break-word; margin-bottom: 4px;
-    }
-    .media-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .meta { font-size: 0.8rem; color: var(--muted); }
+    .actions { display: flex; gap: 6px; align-items: center; }
     .pill {
-      background: var(--bg); border: 1px solid var(--border); padding: 2px 8px;
-      border-radius: 999px; font-size: 0.74rem; color: var(--text);
+      font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--ok);
     }
-    .pill-pub { border-color: var(--accent); color: var(--accent); }
-
-    .progress-wrap { margin: 8px 0; }
-    .progress-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-bottom: 3px; }
-    .progress-track { width: 100%; height: 7px; background: var(--bg); border-radius: 999px; overflow: hidden; }
-    .progress-fill { height: 100%; background: var(--success); border-radius: 999px; transition: width 0.3s; }
-
-    .ratings-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .rating-link {
-      text-decoration: none; font-size: 0.75rem; font-weight: 600; padding: 4px 8px;
-      border-radius: 6px; background: #0f172a; border: 1px solid var(--border); color: var(--warning);
-      display: inline-flex; align-items: center; gap: 4px;
-    }
-    .rating-link:hover { border-color: var(--warning); }
-
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
-    .stat-val { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
-    .stat-lbl { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-    .hidden { display: none !important; }
+    button.ghost { padding: 5px 9px; font-size: 0.8rem; cursor: pointer; }
+    button.del { color: var(--danger); }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Media Tracker v31</h1>
-    <div style="display:flex; gap:6px;">
-      <button class="btn btn-secondary btn-sm" onclick="exportCSV()">Export CSV</button>
-      <label class="btn btn-secondary btn-sm" style="margin:0; cursor:pointer;">
-        Import CSV <input type="file" accept=".csv" style="display:none" onchange="importCSV(event)" />
-      </label>
-    </div>
-  </header>
+  <div class="wrap">
+    <header>
+      <h1>Media Tracker <span class="badge">v32</span></h1>
+      <span id="swStatus" class="badge">Offline ready</span>
+    </header>
 
-  <div class="nav-tabs">
-    <button class="nav-btn active" id="tab-log" onclick="switchTab('log')">Log Entry</button>
-    <button class="nav-btn" id="tab-library" onclick="switchTab('library')">Library (<span id="lib-count">0</span>)</button>
-    <button class="nav-btn" id="tab-stats" onclick="switchTab('stats')">Stats</button>
-  </div>
-
-  <!-- LOG ENTRY TAB -->
-  <div id="sec-log" class="section active">
-    <div class="card-box">
-      <div class="form-grid">
-        <div>
-          <label>Format</label>
-          <select id="format" onchange="onFormatChange()">
-            <option value="Manga">Manga</option>
-            <option value="Graphic Novel">Graphic Novel</option>
-            <option value="Book">Book</option>
-            <option value="Audiobook">Audiobook</option>
-            <option value="Movie">Movie</option>
-            <option value="TV Show">TV Show</option>
-            <option value="Anime">Anime</option>
-          </select>
-        </div>
-
-        <div>
-          <label>Status</label>
-          <select id="status">
-            <option value="Completed">Completed</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Plan to Watch/Read">Plan to Watch/Read</option>
-            <option value="On Hold">On Hold</option>
-            <option value="Dropped">Dropped</option>
-          </select>
-        </div>
-
-        <div class="full-width search-wrapper">
-          <label>Title (Live Multi-Source Search)</label>
-          <div style="display:flex; gap:8px;">
-            <input type="text" id="title" placeholder="Search Monster, One Piece, Dune, Inception..." autocomplete="off" oninput="debouncedSearch()" />
-            <button type="button" class="btn btn-secondary" onclick="triggerSearch()">Search</button>
-          </div>
-          <div id="autocomplete" class="autocomplete-list"></div>
-        </div>
-
-        <div>
-          <label>Release Year</label>
-          <input type="text" id="year" placeholder="e.g. 2014" />
-        </div>
-
-        <div>
-          <label>Month & Year Logged</label>
-          <input type="month" id="loggedMonth" value="2027-01" />
-        </div>
-
-        <!-- Manga / Book / Graphic Novel Fields -->
-        <div class="field-group field-print">
-          <label>Edition</label>
-          <select id="edition" onchange="onEditionOrPublisherChange()">
-            <option value="Single Volume">Single Volume / Standard</option>
-            <option value="2-in-1 Paperback (Perfect Edition)">2-in-1 Paperback (Perfect Edition)</option>
-            <option value="VIZ Signature Edition">VIZ Signature Edition</option>
-            <option value="2-in-1 Hardcover">2-in-1 Hardcover</option>
-            <option value="3-in-1 Omnibus">3-in-1 Omnibus</option>
-            <option value="Deluxe Hardcover">Deluxe Hardcover</option>
-            <option value="Box Set">Box Set</option>
-            <option value="Paperback">Paperback</option>
-            <option value="Hardcover">Hardcover</option>
-            <option value="Ebook / Kindle">Ebook / Kindle</option>
-          </select>
-        </div>
-
-        <div class="field-group field-print field-audio">
-          <label>Publisher</label>
-          <select id="publisher" onchange="onEditionOrPublisherChange()">
-            <option value="">Select / Auto-filled</option>
-            <option value="VIZ Media">VIZ Media</option>
-            <option value="Kodansha">Kodansha</option>
-            <option value="Vertical">Vertical</option>
-            <option value="Seven Seas">Seven Seas</option>
-            <option value="Yen Press">Yen Press</option>
-            <option value="Dark Horse">Dark Horse</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
-
-        <div class="field-group field-print">
-          <label>ISBN (Auto-fetches Edition Cover & Pages)</label>
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="isbn" placeholder="Auto or enter ISBN" />
-            <button type="button" class="btn btn-secondary btn-sm" onclick="lookupISBN()">Fetch</button>
-          </div>
-        </div>
-
-        <!-- Compact Volume & Chapter Inputs -->
-        <div class="field-group field-vol">
-          <label>Volume Progress (Read / Total)</label>
-          <div class="compact-row">
-            <input type="number" id="volCurrent" placeholder="1" oninput="syncChapterEstimate()" />
-            <span>/</span>
-            <input type="number" id="volTotal" placeholder="9" />
-          </div>
-        </div>
-
-        <div class="field-group field-chap">
-          <label>Chapters (Start - End / Total)</label>
-          <div class="compact-row">
-            <input type="number" id="chapStart" placeholder="1" />
-            <span>-</span>
-            <input type="number" id="chapEnd" placeholder="18" />
-            <span>/</span>
-            <input type="number" id="chapTotal" placeholder="162" />
-          </div>
-        </div>
-
-        <!-- Episodes for TV / Anime -->
-        <div class="field-group field-ep">
-          <label>Episodes (Watched / Total)</label>
-          <div class="compact-row">
-            <input type="number" id="epCurrent" placeholder="12" />
-            <span>/</span>
-            <input type="number" id="epTotal" placeholder="24" />
-          </div>
-        </div>
-
-        <!-- Pages for Print -->
-        <div class="field-group field-pages">
-          <label>Page Count</label>
-          <input type="number" id="pages" placeholder="e.g. 424" />
-        </div>
-
-        <!-- Runtime for Movie / TV / Anime / Audiobook -->
-        <div class="field-group field-runtime">
-          <label>Runtime / Duration (mins)</label>
-          <input type="number" id="runtime" placeholder="e.g. 148" />
-        </div>
-
-        <!-- Format-Specific Ratings -->
-        <div class="field-group field-rating-screen">
-          <label>IMDb Score</label>
-          <input type="text" id="imdbScore" placeholder="e.g. 8.8" />
-        </div>
-
-        <div class="field-group field-rating-screen">
-          <label>Rotten Tomatoes</label>
-          <input type="text" id="rtScore" placeholder="e.g. 92%" />
-        </div>
-
-        <div class="field-group field-rating-anime">
-          <label>MyAnimeList Score</label>
-          <input type="text" id="malScore" placeholder="e.g. 9.15" />
-        </div>
-
-        <div class="field-group field-rating-anime">
-          <label>AniList Score</label>
-          <input type="text" id="anilistScore" placeholder="e.g. 91%" />
-        </div>
-
-        <div class="field-group field-rating-book">
-          <label>Goodreads / OpenLibrary Score</label>
-          <input type="text" id="bookScore" placeholder="e.g. 4.35" />
-        </div>
-
-        <div class="full-width">
-          <label>Poster URL</label>
-          <input type="text" id="posterUrl" placeholder="Auto-filled from search or ISBN" />
-        </div>
-
-                <div class="full-width">
-          <label>OMDb API Key (Optional — for Movie/TV IMDb & RT ratings)</label>
-          <input type="password" id="omdbKeyInput" placeholder="Paste OMDb key (saved locally)" onchange="localStorage.setItem('omdb_key', this.value.trim())" />
-        </div>
-        <div class="full-width">
-          <label>Notes</label>
-          <input type="text" id="notes" placeholder="Optional thoughts or edition notes..." />
-        </div>
-      </div>
-
-      <div class="action-bar">
-        <button class="btn" onclick="saveEntry()">Save Entry</button>
-        <button class="btn btn-secondary" onclick="fetchEditionDetails()">Confirm Edition Pages & ISBN</button>
-        <button class="btn btn-secondary" onclick="clearForm()">Reset</button>
-      </div>
-    </div>
-
-    <h3 style="font-size:1rem; margin-bottom:10px; color:var(--muted);">Recently Logged</h3>
-    <div id="recent-list" class="media-list"></div>
-  </div>
-
-  <!-- LIBRARY TAB -->
-  <div id="sec-library" class="section">
-    <div class="card-box" style="display:flex; gap:10px; flex-wrap:wrap;">
-      <select id="filter-format" onchange="renderLibrary()" style="flex:1; min-width:140px;">
-        <option value="ALL">All Formats</option>
-        <option value="Manga">Manga</option>
-        <option value="Graphic Novel">Graphic Novel</option>
-        <option value="Book">Book</option>
-        <option value="Audiobook">Audiobook</option>
+    <form id="addForm">
+      <input id="titleInput" type="text" placeholder="Title (movie, book, show, game)..." required />
+      <select id="typeInput" aria-label="Media type">
         <option value="Movie">Movie</option>
-        <option value="TV Show">TV Show</option>
-        <option value="Anime">Anime</option>
+        <option value="Series">Series</option>
+        <option value="Book">Book</option>
+        <option value="Game">Game</option>
       </select>
-      <select id="filter-status" onchange="renderLibrary()" style="flex:1; min-width:140px;">
-        <option value="ALL">All Statuses</option>
-        <option value="Completed">Completed</option>
+      <select id="statusInput" aria-label="Progress status">
+        <option value="Queued">Queued</option>
         <option value="In Progress">In Progress</option>
-        <option value="Plan to Watch/Read">Plan to Watch/Read</option>
-        <option value="On Hold">On Hold</option>
-        <option value="Dropped">Dropped</option>
+        <option value="Completed">Completed</option>
       </select>
+      <button type="submit" class="primary">Add Entry</button>
+    </form>
+
+    <div class="toolbar">
+      <select id="filterStatus" aria-label="Filter status">
+        <option value="All">All statuses</option>
+        <option value="Queued">Queued</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Completed">Completed</option>
+      </select>
+      <div id="statsBar" class="stats">0 entries</div>
     </div>
-    <div id="library-list" class="media-list"></div>
+
+    <div id="mediaList" class="list"></div>
   </div>
 
-  <!-- STATS TAB -->
-  <div id="sec-stats" class="section">
-    <div class="stats-grid" id="stats-summary"></div>
-    <div class="card-box">
-      <h3 style="font-size:1rem; margin-bottom:10px;">Breakdown by Format</h3>
-      <div id="stats-formats"></div>
-    </div>
-  </div>
+  <script>
+    const STORAGE_KEY = "media_tracker_v32_items";
+    const STATUSES = ["Queued", "In Progress", "Completed"];
+    let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 
-  <script>document.getElementById("omdbKeyInput").value = localStorage.getItem("omdb_key") || "";</script>
-  <script src="./app.js"></script>
+    const listEl = document.getElementById("mediaList");
+    const statsEl = document.getElementById("statsBar");
+    const filterEl = document.getElementById("filterStatus");
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      render();
+    }
+
+    function cycleStatus(id) {
+      items = items.map((item) => {
+        if (item.id !== id) return item;
+        const next = STATUSES[(STATUSES.indexOf(item.status) + 1) % STATUSES.length];
+        return { ...item, status: next, updatedAt: Date.now() };
+      });
+      save();
+    }
+
+    function removeItem(id) {
+      items = items.filter((item) => item.id !== id);
+      save();
+    }
+
+    function render() {
+      const filter = filterEl.value;
+      const visible = filter === "All" ? items : items.filter((i) => i.status === filter);
+      const done = items.filter((i) => i.status === "Completed").length;
+      statsEl.textContent = items.length + " total - " + done + " completed";
+
+      listEl.innerHTML = "";
+      visible.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "card";
+
+        const info = document.createElement("div");
+        const title = document.createElement("div");
+        title.textContent = item.title;
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = item.type + " - Added " + new Date(item.createdAt).toLocaleDateString();
+        info.append(title, meta);
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const badge = document.createElement("span");
+        badge.className = "pill";
+        badge.textContent = item.status;
+
+        const stepBtn = document.createElement("button");
+        stepBtn.type = "button";
+        stepBtn.className = "ghost";
+        stepBtn.textContent = "Next";
+        stepBtn.onclick = () => cycleStatus(item.id);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "ghost del";
+        delBtn.textContent = "Remove";
+        delBtn.onclick = () => removeItem(item.id);
+
+        actions.append(badge, stepBtn, delBtn);
+        row.append(info, actions);
+        listEl.appendChild(row);
+      });
+    }
+
+    document.getElementById("addForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const titleInput = document.getElementById("titleInput");
+      const title = titleInput.value.trim();
+      if (!title) return;
+      items.unshift({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        title,
+        type: document.getElementById("typeInput").value,
+        status: document.getElementById("statusInput").value,
+        createdAt: Date.now()
+      });
+      titleInput.value = "";
+      save();
+    });
+
+    filterEl.addEventListener("change", render);
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {
+        document.getElementById("swStatus").textContent = "Local mode";
+      });
+    }
+
+    render();
+  </script>
 </body>
 </html>
