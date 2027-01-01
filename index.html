@@ -2,209 +2,831 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="Media Tracker v32 - Offline-first personal media log" />
-  <link rel="manifest" href="./manifest.json" />
-  <title>Media Tracker v32</title>
+  <title>Media Tracker v32.3</title>
+  <link rel="manifest" href="manifest.json" />
   <style>
     :root {
       --bg: #0f172a;
-      --surface: #1e29b;
+      --surface: #1e293b;
+      --surface-alt: #334155;
       --border: #334155;
-      --text: #f8afac;
+      --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --ok: #34d399;
+      --accent-fg: #0f172a;
+      --success: #34d399;
       --danger: #f87171;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.45;
+      padding: 16px;
+      max-width: 960px;
+      margin: 0 auto;
     }
-    .wrap { max-width: 780px; margin: 0 auto; padding: 20px 16px 48px; }
     header {
-      display: flex; flex-wrap: wrap; justify-content: space-between;
-      align-items: center; gap: 12px; margin-bottom: 18px;
-      border-bottom: 1px solid var(--border); padding-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
     }
-    h1 { font-size: 1.2rem; margin: 0; font-weight: 600; }
-    .badge {
-      font-size: 0.75rem; padding: 3px 9px; border-radius: 999px;
-      background: var(--surface); border: 1px solid var(--border); color: var(--accent);
+    .nav-tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
     }
-    form {
-      display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px;
-      background: var(--surface); padding: 12px; border-radius: 10px;
-      border: 1px solid var(--border); margin-bottom: 14px;
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
     }
-    @media (max-width: 620px) { form { grid-template-columns: 1fr; } }
-    input, select, button {
-      font: inherit; font-size: 0.9rem; border-radius: 8px;
-      border: 1px solid var(--border); padding: 8px 10px;
-      background: var(--bg); color: var(--text);
-    }
-    button.primary {
-      background: var(--accent); color: #0f172a; border-color: var(--accent);
-      font-weight: 600; cursor: pointer;
-    }
-    .toolbar {
-      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
-      align-items: center; margin-bottom: 12px;
-    }
-    .stats { font-size: 0.85rem; color: var(--muted); }
-    .list { display: grid; gap: 8px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
     .card {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
     }
-    .meta { font-size: 0.8rem; color: var(--muted); }
-    .actions { display: flex; gap: 6px; align-items: center; }
-    .pill {
-      font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
-      border: 1px solid var(--border); color: var(--ok);
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
     }
-    button.ghost { padding: 5px 9px; font-size: 0.8rem; cursor: pointer; }
-    button.del { color: var(--danger); }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    .btn {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.15);
+      color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .search-results {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .search-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      gap: 10px;
+      cursor: pointer;
+      align-items: center;
+    }
+    .search-item:hover { border-color: var(--accent); }
+    .search-item img {
+      width: 44px;
+      height: 64px;
+      object-fit: cover;
+      border-radius: 4px;
+      background: var(--surface-alt);
+      flex-shrink: 0;
+    }
+    .library-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .media-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .media-card-top {
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+    }
+    .media-cover {
+      width: 72px;
+      height: 106px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .badge.pub { background: rgba(56, 189, 248, 0.16); color: var(--accent); }
+    .badge.ed { background: rgba(52, 211, 153, 0.16); color: var(--success); }
+    .progress-wrap { padding: 0 12px 10px; }
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+    .card-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.35);
+      gap: 6px;
+    }
+    .rating-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .rating-link:hover { text-decoration: underline; }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <h1>Media Tracker <span class="badge">v32</span></h1>
-      <span id="swStatus" class="badge">Offline ready</span>
-    </header>
+  <header>
+    <div>
+      <strong style="font-size:18px;">Media Tracker</strong>
+      <span class="badge pub" style="margin-left:6px;">v32.3</span>
+    </div>
+    <nav class="nav-tabs" id="navTabs"></nav>
+  </header>
 
-    <form id="addForm">
-      <input id="titleInput" type="text" placeholder="Title (movie, book, show, game)..." required />
-      <select id="typeInput" aria-label="Media type">
-        <option value="Movie">Movie</option>
-        <option value="Series">Series</option>
-        <option value="Book">Book</option>
-        <option value="Game">Game</option>
-      </select>
-      <select id="statusInput" aria-label="Progress status">
-        <option value="Queued">Queued</option>
-        <option value="In Progress">In Progress</option>
-        <option value="Completed">Completed</option>
-      </select>
-      <button type="submit" class="primary">Add Entry</button>
-    </form>
-
-    <div class="toolbar">
-      <select id="filterStatus" aria-label="Filter status">
-        <option value="All">All statuses</option>
-        <option value="Queued">Queued</option>
-        <option value="In Progress">In Progress</option>
-        <option value="Completed">Completed</option>
-      </select>
-      <div id="statsBar" class="stats">0 entries</div>
+  <!-- LOG ENTRY TAB -->
+  <section id="tab-log" class="panel active">
+    <div class="card">
+      <div class="grid-2" style="align-items:end;">
+        <div id="searchQuerySlot"></div>
+        <div style="display:flex;gap:8px;" id="searchControlsSlot"></div>
+      </div>
+      <div id="searchStatus" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
+      <div id="searchResults" class="search-results"></div>
     </div>
 
-    <div id="mediaList" class="list"></div>
-  </div>
+    <form id="entryForm" class="card">
+      <div class="grid-2" id="formGrid"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;gap:8px;" id="formPrimaryActions"></div>
+        <div style="display:flex;gap:8px;" id="csvActions"></div>
+      </div>
+    </form>
+  </section>
+
+  <!-- LIBRARY TAB -->
+  <section id="tab-library" class="panel">
+    <div class="card" style="display:flex;gap:10px;flex-wrap:wrap;" id="libraryFilterBar"></div>
+    <div id="libraryGrid" class="library-grid"></div>
+  </section>
+
+  <!-- STATS TAB -->
+  <section id="tab-stats" class="panel">
+    <div class="card">
+      <div class="stats-row" id="statsContainer"></div>
+    </div>
+  </section>
 
   <script>
-    const STORAGE_KEY = "media_tracker_v32_items";
-    const STATUSES = ["Queued", "In Progress", "Completed"];
+    const STORAGE_KEY = "media_tracker_v32_3_items";
     let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let editingId = '';
+    const $ = (id) => document.getElementById(id);
 
-    const listEl = document.getElementById("mediaList");
-    const statsEl = document.getElementById("statsBar");
-    const filterEl = document.getElementById("filterStatus");
-
-    function save() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-      render();
-    }
-
-    function cycleStatus(id) {
-      items = items.map((item) => {
-        if (item.id !== id) return item;
-        const next = STATUSES[(STATUSES.indexOf(item.status) + 1) % STATUSES.length];
-        return { ...item, status: next, updatedAt: Date.now() };
+    function makeEl(tag, attrs = {}, children = []) {
+      const el = document.createElement(tag);
+      Object.entries(attrs).forEach(([k, v]) => {
+        if (k === 'className') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k === 'style') el.setAttribute('style', v);
+        else el.setAttribute(k, v);
       });
-      save();
+      children.forEach((c) => el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+      return el;
     }
 
-    function removeItem(id) {
-      items = items.filter((item) => item.id !== id);
-      save();
+    function makeBtn(text, cls, onClick, type = 'button') {
+      const el = makeEl('button', { type, className: cls, text });
+      if (onClick) el.addEventListener('click', onClick);
+      return el;
     }
 
-    function render() {
-      const filter = filterEl.value;
-      const visible = filter === "All" ? items : items.filter((i) => i.status === filter);
-      const done = items.filter((i) => i.status === "Completed").length;
-      statsEl.textContent = items.length + " total - " + done + " completed";
-
-      listEl.innerHTML = "";
-      visible.forEach((item) => {
-        const row = document.createElement("div");
-        row.className = "card";
-
-        const info = document.createElement("div");
-        const title = document.createElement("div");
-        title.textContent = item.title;
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        meta.textContent = item.type + " - Added " + new Date(item.createdAt).toLocaleDateString();
-        info.append(title, meta);
-
-        const actions = document.createElement("div");
-        actions.className = "actions";
-        const badge = document.createElement("span");
-        badge.className = "pill";
-        badge.textContent = item.status;
-
-        const stepBtn = document.createElement("button");
-        stepBtn.type = "button";
-        stepBtn.className = "ghost";
-        stepBtn.textContent = "Next";
-        stepBtn.onclick = () => cycleStatus(item.id);
-
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "ghost del";
-        delBtn.textContent = "Remove";
-        delBtn.onclick = () => removeItem(item.id);
-
-        actions.append(badge, stepBtn, delBtn);
-        row.append(info, actions);
-        listEl.appendChild(row);
+    function makeSelect(id, options, style = '') {
+      const sel = makeEl('select', { id, ...(style ? { style } : {}) });
+      options.forEach(([val, label]) => {
+        sel.appendChild(makeEl('option', { value: val, text: label }));
       });
+      return sel;
     }
 
-    document.getElementById("addForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const titleInput = document.getElementById("titleInput");
-      const title = titleInput.value.trim();
-      if (!title) return;
-      items.unshift({
-        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        title,
-        type: document.getElementById("typeInput").value,
-        status: document.getElementById("statusInput").value,
-        createdAt: Date.now()
+    function makeField(labelText, controlEl, wrapId = '', wrapStyle = '') {
+      const attrs = {};
+      if (wrapId) attrs.id = wrapId;
+      if (wrapStyle) attrs.style = wrapStyle;
+      return makeEl('div', attrs, [makeEl('label', { text: labelText }), controlEl]);
+    }
+
+    // Navigation Tabs
+    const tabSpecs = [
+      { id: 'log', label: 'Log Entry', active: true },
+      { id: 'library', label: 'Library (0)', active: false },
+      { id: 'stats', label: 'Stats', active: false }
+    ];
+    const tabButtons = {};
+    tabSpecs.forEach((t) => {
+      const b = makeBtn(t.label, 'tab-btn' + (t.active ? ' active' : ''), () => {
+        Object.values(tabButtons).forEach((x) => x.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+        b.classList.add('active');
+        $('tab-' + t.id).classList.add('active');
       });
-      titleInput.value = "";
-      save();
+      tabButtons[t.id] = b;
+      $('navTabs').appendChild(b);
     });
 
-    filterEl.addEventListener("change", render);
+    // Live Search Controls
+    const searchQuery = makeEl('input', { id: 'searchQuery', type: 'text', placeholder: 'Search title, ISBN, manga, series, album...' });
+    $('searchQuerySlot').appendChild(makeField('Multi-Format Live Search (Jikan, Google Books, Open Library, iTunes, TVMaze)', searchQuery));
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {
-        document.getElementById("swStatus").textContent = "Local mode";
+    const searchSource = makeSelect('searchSource', [
+      ['all', 'Auto All Sources'],
+      ['jikan', 'Jikan (Anime/Manga)'],
+      ['gbooks', 'Google Books'],
+      ['openlib', 'Open Library'],
+      ['itunes', 'iTunes Media'],
+      ['tvmaze', 'TVMaze Series']
+    ], 'max-width:170px;');
+    const searchBtn = makeBtn('Search', 'btn', runLiveSearch);
+    $('searchControlsSlot').append(searchSource, searchBtn);
+
+    // Entry Form Fields
+    const titleInput = makeEl('input', { id: 'title', required: 'true', placeholder: 'e.g. Berserk Vol. 1' });
+    const formatSelect = makeSelect('format', [
+      ['Manga', 'Manga'], ['Book', 'Book'], ['Anime', 'Anime'],
+      ['TV Series', 'TV Series'], ['Movie', 'Movie'], ['Music', 'Music']
+    ]);
+    const editionSelect = makeSelect('edition', [
+      ['Standard', 'Standard'],
+      ['Deluxe Edition', 'Deluxe Edition'],
+      ['Monster Perfect Edition', 'Monster Perfect Edition'],
+      ['Fullmetal Edition', 'Fullmetal Edition'],
+      ['2-in-1', '2-in-1'],
+      ['3-in-1 Omnibus', '3-in-1 Omnibus'],
+      ['VIZ Signature', 'VIZ Signature'],
+      ['Custom', 'Custom']
+    ]);
+    const customEditionInput = makeEl('input', { id: 'customEdition', placeholder: 'e.g. Collector Box Set' });
+    const publisherInput = makeEl('input', { id: 'publisher', placeholder: 'e.g. Dark Horse, VIZ Media, Kodansha' });
+    const statusSelect = makeSelect('status', [
+      ['In Progress', 'In Progress'], ['Completed', 'Completed'],
+      ['Planned', 'Planned'], ['On Hold', 'On Hold']
+    ]);
+    const volCurrentInput = makeEl('input', { id: 'volCurrent', type: 'number', min: '0', value: '1' });
+    const volTotalInput = makeEl('input', { id: 'volTotal', type: 'number', min: '1', value: '1' });
+    const singleVolPagesInput = makeEl('input', { id: 'singleVolPages', type: 'number', min: '0', placeholder: 'e.g. 224' });
+    const fetchPagesBtn = makeBtn('Fetch', 'btn-secondary', fetchExactVolumePages);
+    const pagesRow = makeEl('div', { style: 'display:flex;gap:6px;' }, [singleVolPagesInput, fetchPagesBtn]);
+
+    const ratingInput = makeEl('input', { id: 'rating', type: 'number', min: '0', max: '10', step: '0.1', placeholder: '9.2', style: 'max-width:84px;' });
+    const ratingUrlInput = makeEl('input', { id: 'ratingUrl', type: 'url', placeholder: 'https://myanimelist.net/...' });
+    const ratingRow = makeEl('div', { style: 'display:flex;gap:6px;' }, [ratingInput, ratingUrlInput]);
+
+    const coverUrlInput = makeEl('input', { id: 'coverUrl', type: 'url', placeholder: 'https://...' });
+    const googleImgBtn = makeBtn('Search Google Images', 'btn-secondary', () => {
+      const q = [titleInput.value, editionSelect.value !== 'Standard' ? editionSelect.value : '', 'cover'].filter(Boolean).join(' ');
+      if (!q.trim()) return;
+      window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q), '_blank', 'noopener');
+    });
+    const coverUploadInput = makeEl('input', { id: 'coverUpload', type: 'file', accept: 'image/*', style: 'display:none;' });
+    const uploadLabel = makeEl('label', { className: 'btn-secondary', style: 'margin:0;cursor:pointer;display:inline-flex;align-items:center;' }, ['Upload Cover', coverUploadInput]);
+    const coverToolsRow = makeEl('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [googleImgBtn, uploadLabel]);
+
+    $('formGrid').append(
+      makeField('Title', titleInput),
+      makeField('Format (Auto-Switches on Search)', formatSelect),
+      makeField('Edition Type', editionSelect),
+      makeField('Custom Edition Label', customEditionInput, 'customEditionWrap', 'display:none;'),
+      makeField('Publisher / Studio', publisherInput),
+      makeField('Status', statusSelect),
+      makeField('Current Volume / Episode', volCurrentInput),
+      makeField('Total Volumes / Episodes', volTotalInput),
+      makeField('Exact Single-Volume Pages', pagesRow),
+      makeField('Rating (0 - 10) & External URL', ratingRow),
+      makeField('Official Cover URL', coverUrlInput),
+      makeField('Cover Tools', coverToolsRow)
+    );
+
+    const saveBtn = makeBtn('Save Entry', 'btn', null, 'submit');
+    const resetFormBtn = makeBtn('Clear', 'btn-secondary', resetForm);
+    $('formPrimaryActions').append(saveBtn, resetFormBtn);
+
+    const exportCsvBtn = makeBtn('Export CSV', 'btn-secondary', exportCsv);
+    const importCsvInput = makeEl('input', { id: 'importCsvInput', type: 'file', accept: '.csv', style: 'display:none;' });
+    const importLabel = makeEl('label', { className: 'btn-secondary', style: 'margin:0;cursor:pointer;' }, ['Import CSV', importCsvInput]);
+    $('csvActions').append(exportCsvBtn, importLabel);
+
+    // Library Filters
+    const filterSearch = makeEl('input', { id: 'filterSearch', placeholder: 'Filter library by title, publisher, edition...', style: 'flex:1;min-width:200px;' });
+    const filterFormat = makeSelect('filterFormat', [
+      ['ALL', 'All Formats'], ['Manga', 'Manga'], ['Book', 'Book'],
+      ['Anime', 'Anime'], ['TV Series', 'TV Series'], ['Movie', 'Movie'], ['Music', 'Music']
+    ], 'max-width:170px;');
+    $('libraryFilterBar').append(filterSearch, filterFormat);
+
+    function saveItems() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      tabButtons.library.textContent = 'Library (' + items.length + ')';
+      renderLibrary();
+      renderStats();
+    }
+
+    editionSelect.addEventListener('change', () => {
+      $('customEditionWrap').style.display = editionSelect.value === 'Custom' ? 'block' : 'none';
+    });
+
+    coverUploadInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { coverUrlInput.value = reader.result; };
+      reader.readAsDataURL(file);
+    });
+
+    async function fetchExactVolumePages() {
+      const title = titleInput.value.trim();
+      const vol = volCurrentInput.value || '1';
+      if (!title) return;
+      $('searchStatus').textContent = 'Fetching exact volume pages & official cover...';
+      try {
+        const q = encodeURIComponent(title + ' volume ' + vol);
+        const res = await fetch('https://www.googleapis.com/books/v1/volumes?q=' + q + '&maxResults=3');
+        const data = await res.json();
+        const hit = (data.items || []).find((it) => it.volumeInfo && it.volumeInfo.pageCount) || (data.items || [])[0];
+        if (hit && hit.volumeInfo) {
+          if (hit.volumeInfo.pageCount) singleVolPagesInput.value = hit.volumeInfo.pageCount;
+          if (hit.volumeInfo.publisher && !publisherInput.value) publisherInput.value = hit.volumeInfo.publisher;
+          const img = hit.volumeInfo.imageLinks && (hit.volumeInfo.imageLinks.thumbnail || hit.volumeInfo.imageLinks.smallThumbnail);
+          if (img && !coverUrlInput.value) coverUrlInput.value = img.replace(/^http:/, 'https:');
+          $('searchStatus').textContent = 'Fetched volume metadata successfully.';
+        } else {
+          $('searchStatus').textContent = 'No exact page count found for this volume.';
+        }
+      } catch (err) {
+        $('searchStatus').textContent = 'Volume lookup failed: ' + err.message;
+      }
+    }
+
+    async function runLiveSearch() {
+      const q = searchQuery.value.trim();
+      const src = searchSource.value;
+      if (!q) return;
+      $('searchStatus').textContent = 'Searching live catalogs...';
+      $('searchResults').innerHTML = '';
+      const tasks = [];
+
+      if (src === 'all' || src === 'jikan') {
+        tasks.push(
+          fetch('https://api.jikan.moe/v4/manga?q=' + encodeURIComponent(q) + '&limit=3')
+            .then((r) => r.json())
+            .then((d) => (d.data || []).map((m) => ({
+              title: m.title,
+              format: 'Manga',
+              publisher: (m.serializations && m.serializations[0] && m.serializations[0].name) || 'Manga',
+              total: m.volumes || 1,
+              pages: 0,
+              rating: m.score || '',
+              ratingUrl: m.url || '',
+              cover: (m.images && m.images.jpg && m.images.jpg.image_url) || '',
+              source: 'Jikan'
+            })))
+            .catch(() => [])
+        );
+      }
+      if (src === 'all' || src === 'gbooks') {
+        tasks.push(
+          fetch('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(q) + '&maxResults=3')
+            .then((r) => r.json())
+            .then((d) => (d.items || []).map((b) => {
+              const v = b.volumeInfo || {};
+              const img = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || '';
+              return {
+                title: v.title || q,
+                format: 'Book',
+                publisher: v.publisher || 'Book',
+                total: 1,
+                pages: v.pageCount || 0,
+                rating: v.averageRating ? (v.averageRating * 2).toFixed(1) : '',
+                ratingUrl: v.infoLink || '',
+                cover: img.replace(/^http:/, 'https:'),
+                source: 'Google Books'
+              };
+            }))
+            .catch(() => [])
+        );
+      }
+      if (src === 'all' || src === 'openlib') {
+        tasks.push(
+          fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&limit=3')
+            .then((r) => r.json())
+            .then((d) => (d.docs || []).map((o) => ({
+              title: o.title,
+              format: 'Book',
+              publisher: (o.publisher && o.publisher[0]) || 'Open Library',
+              total: 1,
+              pages: o.number_of_pages_median || 0,
+              rating: o.ratings_average ? (o.ratings_average * 2).toFixed(1) : '',
+              ratingUrl: o.key ? 'https://openlibrary.org' + o.key : '',
+              cover: o.cover_i ? 'https://covers.openlibrary.org/b/id/' + o.cover_i + '-M.jpg' : '',
+              source: 'Open Library'
+            })))
+            .catch(() => [])
+        );
+      }
+      if (src === 'all' || src === 'itunes') {
+        tasks.push(
+          fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&limit=3')
+            .then((r) => r.json())
+            .then((d) => (d.results || []).map((it) => ({
+              title: it.collectionName || it.trackName || q,
+              format: it.kind === 'feature-movie' ? 'Movie' : 'Music',
+              publisher: it.artistName || 'iTunes',
+              total: it.trackCount || 1,
+              pages: 0,
+              rating: '',
+              ratingUrl: it.collectionViewUrl || it.trackViewUrl || '',
+              cover: (it.artworkUrl100 || '').replace('100x100', '300x300'),
+              source: 'iTunes'
+            })))
+            .catch(() => [])
+        );
+      }
+      if (src === 'all' || src === 'tvmaze') {
+        tasks.push(
+          fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(q))
+            .then((r) => r.json())
+            .then((d) => (d || []).slice(0, 3).map((s) => {
+              const show = s.show || {};
+              return {
+                title: show.name || q,
+                format: 'TV Series',
+                publisher: (show.network && show.network.name) || (show.webChannel && show.webChannel.name) || 'TVMaze',
+                total: 1,
+                pages: 0,
+                rating: show.rating && show.rating.average ? show.rating.average : '',
+                ratingUrl: show.url || '',
+                cover: show.image && show.image.medium ? show.image.medium : '',
+                source: 'TVMaze'
+              };
+            }))
+            .catch(() => [])
+        );
+      }
+
+      const groups = await Promise.all(tasks);
+      const results = groups.flat();
+      $('searchStatus').textContent = results.length + ' results found. Click a result to auto-fill and switch format.';
+
+      results.forEach((item) => {
+        const div = makeEl('div', { className: 'search-item' });
+        div.innerHTML =
+          '<img src="' + escapeHtml(item.cover || '') + '" alt="" />' +
+          '<div style="min-width:0;">' +
+            '<div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(item.title) + '</div>' +
+            '<div style="font-size:11px;color:var(--accent);">' + escapeHtml(item.format) + ' · ' + escapeHtml(item.source) + '</div>' +
+            '<div style="font-size:11px;color:var(--muted);">' + escapeHtml(item.publisher) + '</div>' +
+          '</div>';
+        div.addEventListener('click', () => {
+          titleInput.value = item.title;
+          formatSelect.value = item.format;
+          publisherInput.value = item.publisher;
+          volTotalInput.value = item.total || 1;
+          if (item.pages) singleVolPagesInput.value = item.pages;
+          if (item.rating) ratingInput.value = item.rating;
+          if (item.ratingUrl) ratingUrlInput.value = item.ratingUrl;
+          if (item.cover) coverUrlInput.value = item.cover;
+        });
+        $('searchResults').appendChild(div);
       });
     }
 
-    render();
+    searchQuery.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); runLiveSearch(); }
+    });
+
+    $('entryForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = editingId || String(Date.now());
+      const editionVal = editionSelect.value === 'Custom'
+        ? (customEditionInput.value.trim() || 'Custom')
+        : editionSelect.value;
+
+      const entry = {
+        id,
+        title: titleInput.value.trim(),
+        format: formatSelect.value,
+        edition: editionVal,
+        publisher: publisherInput.value.trim(),
+        status: statusSelect.value,
+        volCurrent: Number(volCurrentInput.value) || 0,
+        volTotal: Math.max(1, Number(volTotalInput.value) || 1),
+        singleVolPages: Number(singleVolPagesInput.value) || 0,
+        rating: ratingInput.value.trim(),
+        ratingUrl: ratingUrlInput.value.trim(),
+        coverUrl: coverUrlInput.value.trim()
+      };
+
+      const idx = items.findIndex((x) => x.id === id);
+      if (idx >= 0) items[idx] = entry;
+      else items.unshift(entry);
+
+      resetForm();
+      saveItems();
+    });
+
+    function resetForm() {
+      $('entryForm').reset();
+      editingId = '';
+      $('customEditionWrap').style.display = 'none';
+      saveBtn.textContent = 'Save Entry';
+    }
+
+    function editEntry(id) {
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+      editingId = it.id;
+      titleInput.value = it.title;
+      formatSelect.value = it.format;
+      const standardEds = [
+        'Standard', 'Deluxe Edition', 'Monster Perfect Edition',
+        'Fullmetal Edition', '2-in-1', '3-in-1 Omnibus', 'VIZ Signature'
+      ];
+      if (standardEds.includes(it.edition)) {
+        editionSelect.value = it.edition;
+        $('customEditionWrap').style.display = 'none';
+      } else {
+        editionSelect.value = 'Custom';
+        $('customEditionWrap').style.display = 'block';
+        customEditionInput.value = it.edition;
+      }
+      publisherInput.value = it.publisher || '';
+      statusSelect.value = it.status || 'In Progress';
+      volCurrentInput.value = it.volCurrent;
+      volTotalInput.value = it.volTotal;
+      singleVolPagesInput.value = it.singleVolPages || '';
+      ratingInput.value = it.rating || '';
+      ratingUrlInput.value = it.ratingUrl || '';
+      coverUrlInput.value = it.coverUrl || '';
+      saveBtn.textContent = 'Update Entry';
+      tabButtons.log.click();
+    }
+
+    function deleteEntry(id) {
+      items = items.filter((x) => x.id !== id);
+      saveItems();
+    }
+
+    function renderLibrary() {
+      const q = filterSearch.value.toLowerCase();
+      const fmt = filterFormat.value;
+      const filtered = items.filter((it) => {
+        const matchFmt = fmt === 'ALL' || it.format === fmt;
+        const matchQ = !q ||
+          it.title.toLowerCase().includes(q) ||
+          (it.publisher || '').toLowerCase().includes(q) ||
+          (it.edition || '').toLowerCase().includes(q);
+        return matchFmt && matchQ;
+      });
+
+      const grid = $('libraryGrid');
+      grid.innerHTML = '';
+      filtered.forEach((it) => {
+        const pct = Math.min(100, Math.round((it.volCurrent / Math.max(1, it.volTotal)) * 100));
+        const card = makeEl('article', { className: 'media-card' });
+        const ratingHtml = it.rating
+          ? (it.ratingUrl
+              ? '<a class="rating-link" href="' + escapeHtml(it.ratingUrl) + '" target="_blank" rel="noopener">★ ' + escapeHtml(it.rating) + '/10 ↗</a>'
+              : '<span style="font-size:12px;color:var(--accent);">★ ' + escapeHtml(it.rating) + '/10</span>')
+          : '<span style="font-size:12px;color:var(--muted);">Unrated</span>';
+
+        card.innerHTML =
+          '<div class="media-card-top">' +
+            '<img class="media-cover" src="' + escapeHtml(it.coverUrl || '') + '" alt="" />' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-weight:600;font-size:15px;">' + escapeHtml(it.title) + '</div>' +
+              '<div class="badge-row">' +
+                '<span class="badge">' + escapeHtml(it.format) + '</span>' +
+                (it.publisher ? '<span class="badge pub">' + escapeHtml(it.publisher) + '</span>' : '') +
+                (it.edition && it.edition !== 'Standard' ? '<span class="badge ed">' + escapeHtml(it.edition) + '</span>' : '') +
+              '</div>' +
+              '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' +
+                escapeHtml(it.status) + (it.singleVolPages ? ' · ' + it.singleVolPages + ' pp/vol' : '') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="progress-wrap">' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">' +
+              '<span>Vol ' + it.volCurrent + ' / ' + it.volTotal + '</span>' +
+              '<span>' + pct + '%</span>' +
+            '</div>' +
+            '<div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+          '</div>' +
+          '<div class="card-actions">' +
+            ratingHtml +
+            '<div style="display:flex;gap:6px;" class="card-btn-slot"></div>' +
+          '</div>';
+
+        const btnSlot = card.querySelector('.card-btn-slot');
+        btnSlot.append(
+          makeBtn('Edit', 'btn-secondary', () => editEntry(it.id)),
+          makeBtn('Delete', 'btn-danger', () => deleteEntry(it.id))
+        );
+        grid.appendChild(card);
+      });
+    }
+
+    filterSearch.addEventListener('input', renderLibrary);
+    filterFormat.addEventListener('change', renderLibrary);
+
+    function renderStats() {
+      const totalEntries = items.length;
+      const completed = items.filter((x) => x.status === 'Completed').length;
+      const totalVols = items.reduce((sum, x) => sum + (Number(x.volCurrent) || 0), 0);
+      const totalPages = items.reduce((sum, x) => sum + (Number(x.volCurrent) || 0) * (Number(x.singleVolPages) || 0), 0);
+      $('statsContainer').innerHTML =
+        '<div class="stat-box"><label>Total Entries</label><div class="stat-val">' + totalEntries + '</div></div>' +
+        '<div class="stat-box"><label>Completed</label><div class="stat-val">' + completed + '</div></div>' +
+        '<div class="stat-box"><label>Volumes Logged</label><div class="stat-val">' + totalVols + '</div></div>' +
+        '<div class="stat-box"><label>Estimated Pages</label><div class="stat-val">' + totalPages.toLocaleString() + '</div></div>';
+    }
+
+    // Syntax-Error-Free CSV Export & Import (Clean Regex Without Stray Backslashes)
+    const CSV_HEADERS = ['id', 'title', 'format', 'edition', 'publisher', 'status', 'volCurrent', 'volTotal', 'singleVolPages', 'rating', 'ratingUrl', 'coverUrl'];
+
+    function escapeCsvCell(val) {
+      const str = String(val == null ? '' : val);
+      if (/[",\n\r]/.test(str)) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    function parseCsvLine(line) {
+      const cells = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"' && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cur += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            cells.push(cur);
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+      }
+      cells.push(cur);
+      return cells;
+    }
+
+    function exportCsv() {
+      const rows = [CSV_HEADERS.join(',')];
+      items.forEach((it) => {
+        rows.push(CSV_HEADERS.map((k) => escapeCsvCell(it[k])).join(','));
+      });
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'media-tracker-v32.3.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    importCsvInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = String(reader.result || '').split(/\r?\n/).filter((l) => l.trim().length > 0);
+        if (lines.length < 2) return;
+        const headers = parseCsvLine(lines[0]);
+        const imported = lines.slice(1).map((line, idx) => {
+          const cols = parseCsvLine(line);
+          const obj = { id: String(Date.now() + idx) };
+          headers.forEach((h, i) => { obj[h.trim()] = cols[i] !== undefined ? cols[i] : ''; });
+          obj.volCurrent = Number(obj.volCurrent) || 0;
+          obj.volTotal = Math.max(1, Number(obj.volTotal) || 1);
+          obj.singleVolPages = Number(obj.singleVolPages) || 0;
+          return obj;
+        });
+        items = [...imported, ...items];
+        saveItems();
+      };
+      reader.readAsText(file);
+    });
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    saveItems();
   </script>
 </body>
 </html>
